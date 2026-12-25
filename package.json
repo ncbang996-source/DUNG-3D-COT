@@ -2,6 +2,11 @@
   "name": "dung-3d-cot",
   "private": true,
   "type": "module",
-  "scripts": { "build:standalone": "node tools/build_standalone.mjs" },
-  "devDependencies": { "esbuild": "0.24.0" }
+  "scripts": {
+    "build:standalone": "node tools/build_standalone.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.24.0",
+    "pdfjs-dist": "4.10.38"
+  }
 }

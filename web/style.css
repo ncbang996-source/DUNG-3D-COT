@@ -54,3 +54,16 @@ dialog td:first-child, dialog th:first-child { text-align: left; }
   background: var(--bg); cursor: pointer; }
 .filebtn:hover { border-color: var(--accent); }
 .lbl.fb { color: #fff; background: #e8590c; font-weight: 600; padding: 0 5px; border-radius: 8px; }
+/* bản "Dựng cột" */
+#daMsg.loi, li.loi { color: #c92a2a; }
+#daRep ul, #chamList { padding-left: 20px; margin: 6px 0; max-height: 240px; overflow: auto; }
+#daRep li { margin: 3px 0; }
+#suaSec input[type="number"] { width: 62px; font: inherit; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 2px 4px; }
+#suaSec .inl { display: inline; }
+#suaSec h2:not(:first-child) { margin-top: 12px; }
+#chamList button { padding: 1px 6px; margin: 1px 0; text-align: left; }
+button:disabled { opacity: .45; cursor: default; }
+.filebtn:focus-within, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.lbl.dau { color: #fff; background: #1f6feb; font-weight: 600; padding: 1px 6px; border-radius: 8px; }
+[hidden] { display: none !important; }
+@media (prefers-color-scheme: dark) { #daMsg.loi, li.loi { color: #ff8787; } }

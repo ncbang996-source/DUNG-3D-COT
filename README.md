@@ -15,6 +15,11 @@ python3 src/run_all.py
 node tools/build_standalone.mjs
 ```
 
+## Dựng cột khác từ sơ đồ (không cần cài gì)
+Mở **`dist/Dung_cot_3D.html`**, bấm "Mở DXF + PDF" rồi chọn cùng lúc file DXF đường tim và file PDF bảng nhóm, tiết diện
+(cùng kiểu NC111-32). App tự dựng thanh, bu lông, bản mã; sửa tay từng thanh, hoàn tác, lưu dự án. Mọi việc chạy trên máy,
+không gửi file đi đâu.
+
 ## Chạy nhanh
 ```bash
 pip install -r requirements.txt          # cần thêm pdftotext (poppler-utils)

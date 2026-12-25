@@ -82,6 +82,8 @@ new ResizeObserver(resize).observe(view);
 // ---------------------------------------------------------------- data
 let DATA, members, byId, sections;
 const meshes = new Map();       // id -> mesh
+// Chế độ dựng/sửa (web/dung_cot.js) gắn vào đây; app xem thường để trống
+const hooks = { setVariant: null, onSelect: null, pick: null };
 const state = { colorBy: 'section', selected: null, fSection: '', fType: '', fGroup: '', ghost: true };
 
 function frameOf(m, v) {
@@ -750,6 +752,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
     if (hit) fbStart(hit, e);
     return;
   }
+  if (hooks.pick && hooks.pick(hit, e)) return;
   if (hit && $('orbitPick').checked) setPivot(hit.point, hit.object);
   if (hit && hit.object.userData.bolts && hit.instanceId !== undefined) { select(null); showBolt(hit.instanceId); return; }
   if (hit && hit.object.userData.plate !== undefined) { select(null); showPlate(hit.object.userData.plate); return; }
@@ -804,6 +807,7 @@ function select(id) {
   state.selected = id;
   refreshMaterials();
   showInfo(id ? byId.get(id) : null);
+  if (hooks.onSelect) hooks.onSelect(id ? byId.get(id) : null);
 }
 
 // ---------------------------------------------------------------- variant edit
@@ -813,15 +817,20 @@ function setVariant(m, v) {
   rebuildMember(m);
 }
 $('iVariant').addEventListener('change', (e) => {
-  const m = byId.get(state.selected); setVariant(m, e.target.value); showInfo(m); updateOvCount();
+  const m = byId.get(state.selected);
+  if (hooks.setVariant) { hooks.setVariant(m, e.target.value, false); return; }
+  setVariant(m, e.target.value); showInfo(m); updateOvCount();
 });
 $('applyGroup').addEventListener('click', () => {
   const m = byId.get(state.selected);
+  if (hooks.setVariant) { hooks.setVariant(m, m.variant, true); return; }
   for (const o of members) if (o.group === m.group) setVariant(o, m.variant);
   showInfo(m); updateOvCount(); refreshMaterials();
 });
 $('resetVar').addEventListener('click', () => {
-  const m = byId.get(state.selected); setVariant(m, m.auto_variant); showInfo(m); updateOvCount(); refreshMaterials();
+  const m = byId.get(state.selected);
+  if (hooks.setVariant) { hooks.setVariant(m, m.auto_variant, false); return; }
+  setVariant(m, m.auto_variant); showInfo(m); updateOvCount(); refreshMaterials();
 });
 
 function overrides() {
@@ -863,7 +872,7 @@ function platesStats() {
     Object.entries(byT).sort((a, b) => a[0].localeCompare(b[0], 'vi', { numeric: true })).map(([t, s]) => `<tr><td>${t}</td><td>${s.n}</td><td>${fmt(s.a, 3)}</td><td>${fmt(s.m, 1)}</td></tr>`).join('') +
     `<tr><th>Tổng</th><th>${P.length}</th><th></th><th>${fmt(pm, 1)}</th></tr></table>` +
     `<h3>Bu lông (không tính mối nối thanh cánh)</h3><p>${Object.entries(byD).map(([k, n]) => `${k}: ${n} ${k.startsWith('Lỗ') ? 'lỗ' : 'con'}`).join(' · ')}</p>` +
-    `<p class="muted">Bản mã: nút thanh cánh có ≥ 2 thanh cùng mặt tiếp xúc, hoặc thanh > 2 bu lông. Nút giao chữ X: 1 bu lông + tấm đệm 45×45. Bản mã tính theo hướng cánh tự động; đổi hướng trong app không tính lại bản mã.</p>`;
+    `<p class="muted">Bản mã: nút thanh cánh có ≥ 2 thanh cùng mặt tiếp xúc, hoặc thanh > 2 bu lông. Nút giao chữ X: 1 bu lông + tấm đệm 45×45. ${window.__TRONG__ ? 'Bu lông, bản mã được tính lại sau mỗi lần sửa thanh.' : 'Bản mã tính theo hướng cánh tự động; đổi hướng trong app không tính lại bản mã.'}</p>`;
 }
 $('btnStats').addEventListener('click', () => {
   const rows = stats();
@@ -894,34 +903,75 @@ $('fGhost').addEventListener('change', (e) => { state.ghost = e.target.checked; 
 
 // ---------------------------------------------------------------- load
 async function load() {
+  if (window.__TRONG__) {
+    setData({ members: [], sections: {}, nodes: [], plates: [], bolts: [], report: { orientation: { x_members: { outside: [], inside: [] } } } });
+    refreshMaterials(); resize(); window.__ready = true; return;
+  }      // bản "Dựng cột": chờ người dùng mở file
   // Bản độc lập (một file HTML) nhúng sẵn dữ liệu vào window.__SCENE__; bản thường tải qua fetch.
-  DATA = window.__SCENE__ || await (await fetch('data/scene.json')).json();
-  members = DATA.members;
-  sections = DATA.sections;
-  if (DATA.title) { document.querySelector('#panel h1').textContent = DATA.title; document.title = DATA.title; }
+  showScene(window.__SCENE__ || await (await fetch('data/scene.json')).json());
+  window.__ready = true;
+}
+
+function clearGroup(g) {
+  for (const o of [...g.children]) {
+    g.remove(o);
+    if (o.element) o.element.remove();
+    if (o.isInstancedMesh) o.dispose(); else if (o.geometry) o.geometry.dispose();
+  }
+}
+
+// Dữ liệu dùng chung cho nạp mới và cập nhật sau khi sửa
+function setData(data) {
+  DATA = data; members = data.members; sections = data.sections;
   byId = new Map(members.map((m) => [m.id, m]));
   const secNames = Object.keys(sections).sort((a, b) => sections[a].b - sections[b].b || a.localeCompare(b));
+  sectionColors = {};
   secNames.forEach((s, i) => { sectionColors[s] = PALETTE[i % PALETTE.length]; });
-
-  for (const m of members) {
-    const mesh = new THREE.Mesh(buildGeometry(m), material(colorOf(m), false));
-    mesh.userData = { id: m.id, pickable: true };
-    meshes.set(m.id, mesh);
-    steelGroup.add(mesh);
-  }
-  buildPlates();
-  buildBolts();
+  const opt = (id, vals) => {
+    const sel = $(id), cur = sel.value;
+    while (sel.options.length > 1) sel.remove(1);
+    for (const v of vals) sel.add(new Option(v, v));
+    sel.value = cur; if (sel.selectedIndex < 0) { sel.value = ''; state[id] = ''; }
+  };
+  opt('fSection', secNames);
+  opt('fType', [...new Set(members.map((m) => m.type))].sort());
+  opt('fGroup', [...new Set(members.map((m) => m.group))].sort((a, b) => a - b));
+}
+function addMesh(m) {
+  const mesh = new THREE.Mesh(buildGeometry(m), material(colorOf(m), false));
+  mesh.userData = { id: m.id, pickable: true };
+  meshes.set(m.id, mesh);
+  steelGroup.add(mesh);
+}
+function buildAxis() {
+  clearGroup(axisGroup);
   const lp = [];
   for (const m of members) lp.push(...m.p1, ...m.p2);
   const lg = new THREE.BufferGeometry();
   lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3));
   axisGroup.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: dark ? 0xffffff : 0x000000 })));
-  nodeLabelGroup.visible = memLabelGroup.visible = false;
+}
+function renderSummary() {
+  const tot = members.reduce((a, m) => a + massOf(m), 0);
+  const ori = DATA.report.orientation;
+  $('summary').innerHTML = `${members.length} thanh · ${DATA.nodes.length} nút · ${Object.keys(sections).length} tiết diện<br>` +
+    `Khối lượng thanh: <b>${fmt(tot, 0)} kg</b> · bản mã ${(DATA.plates || []).filter((p) => p.kind !== 'filler').length} bản, ` +
+    `${fmt((DATA.plates || []).reduce((a, p) => a + p.mass_kg, 0), 0)} kg (kể cả tấm đệm)<br>` +
+    `<span class="muted">Cặp chữ X: ${ori.x_members.outside.length} thanh ngoài, ${ori.x_members.inside.length} thanh trong` +
+    (window.__TRONG__ ? '.</span>' : ` · cấn: ${(ori.clash_other || []).length} cặp, chồng mép cùng mặt phẳng: ${(ori.clash_coplanar_overlap || []).length} cặp.</span>`);
+}
 
-  const opt = (sel, vals) => vals.forEach((v) => sel.insertAdjacentHTML('beforeend', `<option value="${v}">${v}</option>`));
-  opt($('fSection'), secNames);
-  opt($('fType'), [...new Set(members.map((m) => m.type))].sort());
-  opt($('fGroup'), [...new Set(members.map((m) => m.group))].sort((a, b) => a - b));
+function showScene(data) {
+  for (const g of [steelGroup, plateGroup, boltGroup, nodeLabelGroup, memLabelGroup]) clearGroup(g);
+  meshes.clear(); state.selected = null; $('info').hidden = true;
+  setData(data);
+  if (data.title) { document.querySelector('#panel h1').textContent = data.title; document.title = data.title; }
+  members.forEach(addMesh);
+  buildPlates();
+  buildBolts();
+  buildAxis();
+  if ($('showNodes').checked || $('showMemNo').checked) ensureLabels();
+  nodeLabelGroup.visible = $('showNodes').checked; memLabelGroup.visible = $('showMemNo').checked;
 
   const box = new THREE.Box3().setFromObject(steelGroup);
   const c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
@@ -929,18 +979,29 @@ async function load() {
   camera.position.set(c.x + sz.z * 0.9, c.y - sz.z * 1.3, c.z + sz.z * 0.15);
   controls.update();
   resize();
-
-  const tot = members.reduce((a, m) => a + massOf(m), 0);
-  const ori = DATA.report.orientation;
-  $('summary').innerHTML = `${members.length} thanh · ${DATA.nodes.length} nút · ${secNames.length} tiết diện<br>` +
-    `Khối lượng thanh: <b>${fmt(tot, 0)} kg</b> · bản mã ${(DATA.plates || []).filter((p) => p.kind !== 'filler').length} bản, ` +
-    `${fmt((DATA.plates || []).reduce((a, p) => a + p.mass_kg, 0), 0)} kg (kể cả tấm đệm)<br>` +
-    `<span class="muted">Cặp chữ X: ${ori.x_members.outside.length} thanh ngoài, ${ori.x_members.inside.length} thanh trong · ` +
-    `cấn: ${(ori.clash_other || []).length} cặp, chồng mép cùng mặt phẳng: ${(ori.clash_coplanar_overlap || []).length} cặp.</span>`;
+  renderSummary();
   refreshMaterials();
   updateOvCount();
-  fbLoadLocal(); fbRenderList(); fbRedrawMarkers();
-  window.__ready = true;
+  fb.items = []; fbLoadLocal(); fbRenderList(); fbRedrawMarkers();
+}
+
+// Cập nhật sau khi sửa: chỉ dựng lại thanh có thay đổi, giữ góc nhìn và thanh đang chọn
+const GEO_KEYS = ['p1', 'p2', 'p1d', 'p2d', 'poff1', 'poff2', 'section', 'variant', 'g', 'offs', 'e1', 'e2', 'chamfer1', 'chamfer2', 'cut1', 'cut2'];
+const geoSig = (m) => JSON.stringify(GEO_KEYS.map((k) => (k === 'offs' && m.offs ? m.offs[m.variant] : m[k])));
+function updateScene(data) {
+  const old = byId, had = memLabelGroup.children.length;
+  setData(data);
+  for (const [id, mesh] of [...meshes]) if (!byId.has(id)) { steelGroup.remove(mesh); mesh.geometry.dispose(); meshes.delete(id); }
+  for (const m of members) {
+    if (!meshes.has(m.id)) addMesh(m);
+    else if (old.get(m.id) !== m && geoSig(old.get(m.id)) !== geoSig(m)) rebuildMember(m);
+  }
+  clearGroup(plateGroup); clearGroup(boltGroup); clearGroup(memLabelGroup);
+  buildPlates(); buildBolts(); buildAxis();
+  if (had) ensureLabels();
+  renderSummary();
+  select(byId.has(state.selected) ? state.selected : null);
+  updateOvCount();
 }
 
 load().catch((e) => { $('summary').textContent = 'Lỗi tải dữ liệu: ' + e.message; console.error(e); });
@@ -959,4 +1020,4 @@ function requestRender() {
 
 // cho kiểm thử tự động
 window.__app = { select, state, meshes, byId: () => byId, camera, controls, requestRender, addMeasurePoint, setMeasure,
-  fb, setFb };
+  fb, setFb, hooks, showScene, updateScene, data: () => DATA, setPivot, scene, THREE, CSS2DObject, download, measure };

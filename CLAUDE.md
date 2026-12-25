@@ -38,6 +38,11 @@ Người dùng là kỹ sư kết cấu, soát mô hình 3D theo bản vẽ ch�
 - `tools/shot.mjs` — chụp mô hình từ HTML theo góc camera.
 - `web/app.js` — app three.js (vát cánh `cut1/cut2`, bẻ cánh `bends`, bẻ lệch `prof`, tấm đệm `kind: filler`).
 
+- **App "Dựng cột" `dist/Dung_cot_3D.html`** (`web/dung_cot.js` + `web/dung/`): người dùng mở DXF đường tim (3DLINE lớp
+  Beam, số thanh BeamNo) + PDF bảng nhóm/tiết diện kiểu NC111-32, tự dựng trong trình duyệt, sửa thanh bằng tay, lưu dự án
+  `.json`. Mã JS chuyển từ `src/*.py`; đổi quy tắc hướng cánh / bản mã phải sửa CẢ HAI bên. Đóng gói:
+  `node tools/build_standalone.mjs --dung`; kiểm: `node --test tests/dung_js.test.mjs`, `node tests/e2e/dung_cot.mjs [thư mục ảnh]`.
+
 ## Lệnh
 ```bash
 bash tools/bvtc/build_n122.sh                   # dựng tăng dần + ghép + kiểm + HTML (--force: làm lại tất cả)
