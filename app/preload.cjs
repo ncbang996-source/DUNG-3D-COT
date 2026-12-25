@@ -1,0 +1,10 @@
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
+const goi = (ten) => async (...a) => { const r = await ipcRenderer.invoke(ten, ...a); if (r.loi) throw new Error(r.loi); return r.kq; };
+const api = {};
+for (const t of ['ds', 'mo', 'ghi', 'tao', 'doiTen', 'nhanBan', 'xoa', 'hienThuMuc', 'nhan', 'gui', 'chonThuMuc', 'sanSang', 'dong']) api[t] = goi(t);
+api.duongDan = (f) => webUtils.getPathForFile(f);
+api.hoi = (t) => ipcRenderer.sendSync('hoi', t, false);
+api.bao = (t) => { ipcRenderer.sendSync('hoi', t, true); };
+api.khiMoFile = (fn) => ipcRenderer.on('mo-file', (_e, f) => fn(f));
+api.khiSapDong = (fn) => ipcRenderer.on('sap-dong', () => fn());
+contextBridge.exposeInMainWorld('kho', api);

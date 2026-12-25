@@ -15,10 +15,10 @@ python3 src/run_all.py
 node tools/build_standalone.mjs
 ```
 
-## Dựng cột khác từ sơ đồ (không cần cài gì)
-Mở **`dist/Dung_cot_3D.html`**, bấm "Mở DXF + PDF" rồi chọn cùng lúc file DXF đường tim và file PDF bảng nhóm, tiết diện
-(cùng kiểu NC111-32). App tự dựng thanh, bu lông, bản mã; sửa tay từng thanh, hoàn tác, lưu dự án. Mọi việc chạy trên máy,
-không gửi file đi đâu.
+## Phần mềm Windows "Dựng cột 3D"
+Dùng cho nhiều cột: tạo cột mới từ file DXF đường tim và PDF bảng nhóm, tiết diện (cùng kiểu NC111-32), sửa tay từng thanh,
+hoàn tác, tự lưu. Mỗi cột là một file `.cot` trong `Documents\Dung cot 3D`; gửi file này cho người khác, họ bấm "Nhận file cột"
+hoặc nhấn đúp để mở. Chạy trên máy, không cần mạng. Cách đóng gói bộ cài: xem `CLAUDE.md`.
 
 ## Chạy nhanh
 ```bash

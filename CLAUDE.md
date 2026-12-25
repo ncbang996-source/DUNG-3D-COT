@@ -38,10 +38,13 @@ Người dùng là kỹ sư kết cấu, soát mô hình 3D theo bản vẽ ch�
 - `tools/shot.mjs` — chụp mô hình từ HTML theo góc camera.
 - `web/app.js` — app three.js (vát cánh `cut1/cut2`, bẻ cánh `bends`, bẻ lệch `prof`, tấm đệm `kind: filler`).
 
-- **App "Dựng cột" `dist/Dung_cot_3D.html`** (`web/dung_cot.js` + `web/dung/`): người dùng mở DXF đường tim (3DLINE lớp
-  Beam, số thanh BeamNo) + PDF bảng nhóm/tiết diện kiểu NC111-32, tự dựng trong trình duyệt, sửa thanh bằng tay, lưu dự án
-  `.json`. Mã JS chuyển từ `src/*.py`; đổi quy tắc hướng cánh / bản mã phải sửa CẢ HAI bên. Đóng gói:
-  `node tools/build_standalone.mjs --dung`; kiểm: `node --test tests/dung_js.test.mjs`, `node tests/e2e/dung_cot.mjs [thư mục ảnh]`.
+- **Phần mềm Windows "Dựng cột 3D"** (`app/` = Electron: `main.cjs` cửa sổ + hộp thoại, `kho.cjs` đọc/ghi file cột,
+  `bo_cai.nsi` bộ cài; giao diện `web/dung_cot.js` + `web/dung/`): nhiều cột, mỗi cột 1 file `.cot` trong Documents\Dung cot 3D,
+  tự lưu, gửi/nhận file. Tạo cột từ DXF đường tim (3DLINE lớp Beam, số thanh BeamNo) + PDF bảng nhóm/tiết diện kiểu NC111-32.
+  Mã JS chuyển từ `src/*.py`; đổi quy tắc hướng cánh / bản mã phải sửa CẢ HAI bên.
+  Đóng gói: `cd app && npm install && npm run dong-goi` (cần `makensis`, ~3 phút) -> `app/ban_cai/DungCot3D-Cai-<bản>.exe` (~104 MB,
+  không commit vì quá giới hạn 100 MB của GitHub); ra bản mới thì tăng `version` trong `app/package.json`.
+  Kiểm: `node --test tests/*.test.mjs`; `node tools/build_standalone.mjs --dung && xvfb-run -a node tests/e2e/dung_cot.mjs [thư mục ảnh]`.
 
 ## Lệnh
 ```bash

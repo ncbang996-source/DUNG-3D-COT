@@ -83,7 +83,7 @@ new ResizeObserver(resize).observe(view);
 let DATA, members, byId, sections;
 const meshes = new Map();       // id -> mesh
 // Chế độ dựng/sửa (web/dung_cot.js) gắn vào đây; app xem thường để trống
-const hooks = { setVariant: null, onSelect: null, pick: null };
+const hooks = { setVariant: null, onSelect: null, pick: null, fbLuu: null };
 const state = { colorBy: 'section', selected: null, fSection: '', fType: '', fGroup: '', ghost: true };
 
 function frameOf(m, v) {
@@ -580,9 +580,11 @@ const fb = { on: false, items: [], draft: null };
 const FACE_NAMES = ['mặt trước (Y−)', 'mặt phải (X+)', 'mặt sau (Y+)', 'mặt trái (X−)'];
 function fbKey() { return 'gopy:' + (DATA && DATA.title || 'mo-hinh'); }
 function fbSaveLocal() {
+  if (hooks.fbLuu) { hooks.fbLuu(); return; }        // phần mềm Windows: góp ý lưu trong file cột
   try { localStorage.setItem(fbKey(), JSON.stringify(fb.items)); } catch (e) { /* trình duyệt chặn lưu: bỏ qua */ }
 }
 function fbLoadLocal() {
+  if (hooks.fbLuu) return;
   try { const t = localStorage.getItem(fbKey()); if (t) fb.items = JSON.parse(t); } catch (e) { fb.items = []; }
 }
 function setFb(on) {
@@ -961,7 +963,7 @@ function renderSummary() {
     (window.__TRONG__ ? '.</span>' : ` · cấn: ${(ori.clash_other || []).length} cặp, chồng mép cùng mặt phẳng: ${(ori.clash_coplanar_overlap || []).length} cặp.</span>`);
 }
 
-function showScene(data) {
+function showScene(data, gopY) {
   for (const g of [steelGroup, plateGroup, boltGroup, nodeLabelGroup, memLabelGroup]) clearGroup(g);
   meshes.clear(); state.selected = null; $('info').hidden = true;
   setData(data);
@@ -982,7 +984,7 @@ function showScene(data) {
   renderSummary();
   refreshMaterials();
   updateOvCount();
-  fb.items = []; fbLoadLocal(); fbRenderList(); fbRedrawMarkers();
+  fb.items = gopY || []; fbLoadLocal(); fbRenderList(); fbRedrawMarkers();
 }
 
 // Cập nhật sau khi sửa: chỉ dựng lại thanh có thay đổi, giữ góc nhìn và thanh đang chọn
@@ -1020,4 +1022,4 @@ function requestRender() {
 
 // cho kiểm thử tự động
 window.__app = { select, state, meshes, byId: () => byId, camera, controls, requestRender, addMeasurePoint, setMeasure,
-  fb, setFb, hooks, showScene, updateScene, data: () => DATA, setPivot, scene, THREE, CSS2DObject, download, measure };
+  fb, setFb, hooks, chup: () => renderer.render(scene, camera), showScene, updateScene, data: () => DATA, setPivot, scene, THREE, CSS2DObject, download, measure };

@@ -1,37 +1,49 @@
-// Thử app "Dựng cột" (dist/Dung_cot_3D.html) như người dùng: mở DXF + PDF, sửa, hoàn tác, lưu, mở lại.
-//   node tools/build_standalone.mjs --dung && node tests/e2e/dung_cot.mjs [thư mục ảnh]
+// Thử phần mềm "Dựng cột 3D" (Electron) như người dùng: tạo 2 cột, sửa, tự lưu, đóng mở lại, gửi, nhận, xóa.
+//   (cd app && npm install) ; xvfb-run -a node tests/e2e/dung_cot.mjs [thư mục ảnh]
+//   DUNG_COT_EXE=<đường dẫn exe>: thử bản đã đóng gói thay cho mã nguồn
 import { createRequire } from 'module';
 import { resolve } from 'path';
-import { readFileSync, mkdtempSync } from 'fs';
+import { readFileSync, writeFileSync, mkdtempSync, readdirSync, utimesSync } from 'fs';
 import { tmpdir } from 'os';
 import assert from 'assert/strict';
-const { chromium } = createRequire(import.meta.url)('playwright');
-const ROOT = new URL('../../', import.meta.url).pathname, OUT = process.argv[2], TMP = mkdtempSync(resolve(tmpdir(), 'dung-'));
-const br = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
-const page = await (await br.newContext({ viewport: { width: 1300, height: 900 }, acceptDownloads: true })).newPage();
-const errs = [];
-page.on('pageerror', (e) => errs.push(e.message));
-page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
-page.on('request', (r) => { if (!/^(file|data|blob):/.test(r.url())) errs.push('mạng: ' + r.url()); });
-page.on('dialog', (d) => d.accept());
+const { _electron } = createRequire(import.meta.url)('playwright');
+const ROOT = new URL('../../', import.meta.url).pathname, OUT = process.argv[2], TMP = mkdtempSync(resolve(tmpdir(), 'dung-')), KHO = TMP + '/Cột của tôi';
+const DXF = ROOT + 'data/NC111-32.dxf', PDF = ROOT + 'data/TIET_DIEN_NC111-32.pdf', errs = [];
+let el, page;
+async function mo(...them) {
+  const args = ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', ...them];
+  el = await _electron.launch({ args: [ROOT + 'app', ...args], executablePath: createRequire(ROOT + 'app/main.cjs')('electron'), env: { ...process.env, DUNG_COT_KHO: KHO, DUNG_COT_DATA: TMP + '/data' } });
+  page = await el.firstWindow();
+  page.on('pageerror', (e) => errs.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+  page.on('request', (r) => { if (!/^(app|data|blob):/.test(r.url())) errs.push('mạng: ' + r.url()); });
+  await page.waitForFunction(() => window.__ready && /Phiên bản/.test(document.getElementById('nhaBan').textContent));
+}
+const dong = async () => { const p = el.waitForEvent('close'); await el.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close()).catch(() => {}); await p; };
 const shot = (n) => OUT && page.screenshot({ path: `${OUT}/${n}.png` });
 const M = (id) => page.evaluate((i) => { const m = window.__dung.data().members.find((x) => x.id === i); return m && JSON.parse(JSON.stringify(m)); }, id);
 const G = (id) => page.evaluate((i) => { const g = window.__app.meshes.get(i).geometry; g.computeBoundingBox(); return [...g.boundingBox.min.toArray(), ...g.boundingBox.max.toArray()]; }, id);
 const all = () => page.evaluate(() => JSON.stringify(window.__dung.data()));
 const sel = (id) => page.evaluate((i) => window.__app.select(i), id);
 const txt = (s) => page.locator(s).innerText();
+const luuXong = () => page.waitForFunction(() => document.getElementById('luuTt').textContent === 'Đã lưu');
+const veDs = async () => { await page.click('#veDs'); await page.locator('#nha').waitFor(); await page.waitForTimeout(150); };
+const the = (ten) => page.locator('#nhaDs li').filter({ has: page.locator('b', { hasText: new RegExp('^' + ten + '$') }) });
+async function taoCot(ten) {
+  await page.click('#nhaMoi'); await page.setInputFiles('#mIn', [DXF]); assert.ok(await page.locator('#mTao').isDisabled());
+  await page.setInputFiles('#mIn', [PDF]); if (ten) await page.fill('#mTen', ten);
+  if (!ten) await shot('w_1_moi');
+  await page.click('#mTao'); await page.waitForFunction(() => /Đã dựng/.test(document.getElementById('daMsg').textContent), null, { timeout: 60000 }); await luuXong();
+}
 
-await page.goto('file://' + ROOT + 'dist/Dung_cot_3D.html');
-await page.waitForFunction(() => window.__ready);
-await shot('dc_0_trong');
-await page.selectOption('#colorBy', 'type');                 // chưa có mô hình: không được lỗi
-await page.selectOption('#colorBy', 'section');
-await page.setInputFiles('#daIn', [ROOT + 'data/NC111-32.dxf']);
-assert.match(await txt('#daMsg'), /Chọn thêm file PDF/);
-await page.setInputFiles('#daIn', [ROOT + 'data/TIET_DIEN_NC111-32.pdf']);
-await page.waitForFunction(() => /Đã dựng|Không dựng/.test(document.getElementById('daMsg').textContent), null, { timeout: 60000 });
-assert.match(await txt('#daMsg'), /Đã dựng 664 thanh/);
-await shot('dc_1_dung');
+await mo(); await shot('w_0_trong');
+// file sai
+await page.click('#nhaMoi');
+await page.setInputFiles('#mIn', { name: 'a.dwg', mimeType: 'x/y', buffer: Buffer.from('x') }); assert.match(await txt('#mMsg'), /DWG/);
+await page.setInputFiles('#mIn', [{ name: 'a.dxf', mimeType: 'text/plain', buffer: Buffer.from('0\nEOF\n') }, PDF].map((f) => (typeof f === 'string' ? { name: 'b.pdf', mimeType: 'application/pdf', buffer: readFileSync(f) } : f)));
+await page.click('#mTao'); await page.waitForFunction(() => /Không dựng/.test(document.getElementById('mMsg').textContent)); assert.equal(readdirSync(KHO).length, 0);
+await page.locator('#dlgMoi [data-dong]').click();
+await taoCot(); await shot('w_2_dung');
 const d0 = await all();
 assert.equal(JSON.parse(d0).plates.length, 154); assert.equal(JSON.parse(d0).bolts.length, 1280);
 
@@ -77,17 +89,34 @@ const px = await page.evaluate(() => {
 await page.mouse.click(...px[0]); assert.match(await txt('#daMsg'), /nút thứ hai/);
 await page.mouse.click(...px[1]); assert.match(await txt('#daMsg'), /Thêm thanh/);
 assert.equal(await page.evaluate(() => window.__app.meshes.size), 664); await shot('dc_5_them');
-// lưu, tải lại trang, mở lại
-const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#daSave')]);
-const f = resolve(TMP, dl.suggestedFilename()); await dl.saveAs(f); console.log('File dự án:', dl.suggestedFilename(), (readFileSync(f).length / 1e6).toFixed(1), 'MB');
-const d2 = await all(); assert.notEqual(d2, d1);
-await page.reload(); await page.waitForFunction(() => window.__ready);
-await page.setInputFiles('#daOpen', f); await page.waitForFunction(() => /Đã mở/.test(document.getElementById('daMsg').textContent));
-assert.equal(await all(), d2);
+// góp ý nằm trong file cột
+await page.evaluate(() => { const A = window.__app; A.fb.items.push({ no: 1, text: 'thử góp ý', target: { text: 'thanh' }, face: 'mặt trước', point_mm: [0, 0, 0], point_m: [0, 0, 0] }); A.hooks.fbLuu(); });
+// đóng ngay khi chưa kịp tự lưu: phần mềm phải lưu nốt rồi mới đóng
+const d2 = await all(); assert.notEqual(d2, d1); await dong();
+await mo(); await page.waitForTimeout(200); await shot('w_3_ds');
+assert.match(await the('NC111-32').innerText(), /664 thanh · cao/);
+await the('NC111-32').locator('.mo').click(); await luuXong();
+assert.equal(await all(), d2); assert.equal(await page.evaluate(() => window.__app.fb.items[0].text), 'thử góp ý');
 await sel(585); await page.selectOption('#sPham', 'xoay'); await page.click('#sGoc'); assert.equal((await M(585)).section, a0.section);
-// file sai
-await page.setInputFiles('#daIn', { name: 'a.txt', mimeType: 'text/plain', buffer: Buffer.from('x') }); assert.match(await txt('#daMsg'), /Không nhận file/);
-await page.setInputFiles('#daIn', [{ name: 'a.dxf', mimeType: 'text/plain', buffer: Buffer.from('0\nEOF\n') }, { name: 'b.pdf', mimeType: 'application/pdf', buffer: readFileSync(ROOT + 'data/TIET_DIEN_NC111-32.pdf') }]);
-await page.waitForFunction(() => /Không dựng/.test(document.getElementById('daMsg').textContent)); console.log(await txt('#daMsg'));
-await page.keyboard.press('Escape');
-console.log('ERRORS', errs.length ? errs : 'none'); await br.close(); assert.equal(errs.length, 0);
+// cột thứ hai độc lập với cột thứ nhất
+await luuXong(); const d3 = await all(); await veDs(); await taoCot('Cột số 2');
+assert.equal(await page.evaluate(() => window.__app.fb.items.length + window.__dung.undoCount()), 0);
+await sel(600); await page.click('#sXoa'); await luuXong(); await veDs();
+await the('NC111-32').locator('.mo').click(); await luuXong(); assert.equal(await all(), d3);
+// file bị người khác thay trong lúc đang mở -> lưu thành bản riêng
+const f1 = KHO + '/NC111-32.cot', cu = readFileSync(f1); writeFileSync(f1, cu); utimesSync(f1, new Date(), new Date(Date.now() + 5000));
+await sel(585); await page.click('#sLung'); await luuXong(); assert.match(await txt('#daMsg'), /cột riêng/); assert.deepEqual(readFileSync(f1), cu);
+await veDs();
+// gửi, nhận, đổi tên, nhân bản, xóa, tìm (hộp thoại Windows được giả lập)
+const goi = TMP + '/gui.cot';
+await el.evaluate(({ dialog, shell }, p) => { dialog.showSaveDialog = async () => ({ filePath: p }); dialog.showOpenDialog = async () => ({ filePaths: [p] }); dialog.showMessageBoxSync = () => 0; shell.showItemInFolder = () => {}; }, goi);
+await the('Cột số 2').getByText('Gửi…').click(); await page.waitForFunction(() => /bản để gửi/.test(document.getElementById('nhaMsg').textContent));
+await page.click('#nhaNhan'); await the('gui').waitFor();
+await the('gui').getByText('Đổi tên').click(); await page.fill('#tenMoi', 'Cột "3"'); await page.locator('#dlgTen').getByText('Đổi tên').click(); await the('Cột 3').waitFor();
+await the('Cột 3').getByText('Nhân bản').click(); await the('Cột 3 - bản sao').waitFor();
+await the('Cột 3 - bản sao').getByText('Xóa').click(); await the('Cột 3 - bản sao').waitFor({ state: 'detached' });
+await page.fill('#nhaTim', 'cot so'); assert.equal(await page.locator('#nhaDs li').count(), 1); await page.fill('#nhaTim', ''); await shot('w_4_ds');
+await dong();
+// nhấn đúp file .cot
+await mo(goi); await page.waitForFunction(() => window.__dung.cot()); await luuXong(); assert.equal(await page.evaluate(() => window.__dung.cot().ten), 'gui'); await dong();
+console.log('Kho:', readdirSync(KHO).join(' | ')); console.log('ERRORS', errs.length ? errs : 'none'); assert.equal(errs.length, 0);

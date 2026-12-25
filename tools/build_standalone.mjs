@@ -1,7 +1,7 @@
 // Đóng gói app thành MỘT file HTML (three.js + dữ liệu nhúng sẵn), mở trực tiếp bằng trình duyệt.
 //   npm install            (lần đầu, cài esbuild)
 //   node tools/build_standalone.mjs        -> dist/NC111-32_3D.html
-//   node tools/build_standalone.mjs --dung -> dist/Dung_cot_3D.html (app mở DXF + PDF, tự dựng, sửa tay)
+//   node tools/build_standalone.mjs --dung -> app/giao_dien/index.html (giao diện phần mềm Windows "Dựng cột 3D")
 import { build } from 'esbuild';
 import { readFileSync, writeFileSync, mkdirSync } from 'fs';
 import { resolve, dirname } from 'path';
@@ -30,7 +30,7 @@ html = html.replace(/<link rel="stylesheet" href="style.css">/, () => `<style>\n
 html = html.replace(/<script type="importmap">[\s\S]*?<\/script>\n?/, '');
 html = html.replace(/<script type="module" src="app.js"><\/script>/,
   () => `<script>${DUNG ? 'window.__TRONG__ = true' : `window.__SCENE__ = ${data}`};</script>\n<script>/* three.js r160 (MIT) */\n${js}</script>`);
-mkdirSync(resolve(ROOT, 'dist'), { recursive: true });
-const dst = process.argv[3] ? resolve(process.argv[3]) : resolve(ROOT, DUNG ? 'dist/Dung_cot_3D.html' : 'dist/NC111-32_3D.html');
+const dst = process.argv[3] ? resolve(process.argv[3]) : resolve(ROOT, DUNG ? 'app/giao_dien/index.html' : 'dist/NC111-32_3D.html');
+mkdirSync(dirname(dst), { recursive: true });
 writeFileSync(dst, html);
 console.log(`Đã ghi ${dst} (${(html.length / 1024).toFixed(0)} KB)`);

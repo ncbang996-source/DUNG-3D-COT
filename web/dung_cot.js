@@ -1,27 +1,24 @@
-// App "Dựng cột": mở DXF sơ đồ + PDF tiết diện, tự dựng cơ bản, sửa thanh bằng tay, lưu/mở dự án.
+// Giao diện phần mềm "Dựng cột 3D": danh sách cột, tạo cột từ DXF sơ đồ + PDF tiết diện, sửa thanh bằng tay, tự lưu.
+// Phần đọc/ghi file do app/ (Electron) đảm nhiệm qua window.kho.
 import './app.js';
 import { docPdf } from './dung/doc_pdf.js';
 import { dung, kiemCham, thanhMoi } from './dung/dung.js';
 import { banMa } from './dung/ban_ma.js';
 import { JIS } from './dung/tiet_dien.js';
 import * as S from './dung/sua.js';
+import { HTML_NHA } from './dung/nha.js';
 
-const A = window.__app, { THREE, hooks } = A;
+const A = window.__app, { THREE, hooks } = A, kho = window.kho;
+window.confirm = kho.hoi; window.alert = kho.bao;      // hộp thoại Windows thay cho hộp thoại trình duyệt
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 document.querySelector('#panel h1').textContent = document.title = 'Dựng cột 3D';
-$('summary').innerHTML = 'Mở sơ đồ cột để bắt đầu.';
+$('summary').insertAdjacentHTML('beforebegin', '<div class="row"><button id="veDs">← Danh sách cột</button><span id="luuTt" class="muted" role="status"></span></div>');
 $('summary').insertAdjacentHTML('afterend', `
 <section id="daSec">
-  <h2>Dự án</h2>
-  <div class="row">
-    <label class="filebtn">Mở DXF + PDF<input type="file" id="daIn" accept=".dxf,.pdf" multiple hidden></label>
-    <label class="filebtn">Mở dự án<input type="file" id="daOpen" accept=".json" hidden></label>
-    <button id="daSave" disabled>Lưu dự án</button>
-  </div>
-  <div class="row"><button id="daUndo" disabled title="Ctrl+Z">Hoàn tác</button><button id="daRedo" disabled title="Ctrl+Y">Làm lại</button></div>
-  <div id="daMsg" class="muted" role="status">Chọn cùng lúc file DXF đường tim và file PDF bảng nhóm, tiết diện (hoặc kéo thả vào đây).</div>
+  <div class="row"><button id="daUndo" disabled title="Ctrl+Z">Hoàn tác</button><button id="daRedo" disabled title="Ctrl+Y">Làm lại</button><button id="daGui">Gửi file cột…</button></div>
+  <div id="daMsg" class="muted" role="status"></div>
   <details id="daRep" hidden><summary></summary><ul></ul></details>
 </section>
 <section id="suaSec" hidden>
@@ -48,42 +45,19 @@ $('summary').insertAdjacentHTML('afterend', `
   <ol id="chamList"></ol>
 </section>`);
 $('btnOverride').closest('.row').hidden = true; $('ovCount').hidden = true;
+document.body.insertAdjacentHTML('beforeend', HTML_NHA);
 $('applyGroup').hidden = true; $('resetVar').hidden = true;
 
-let D = null, goc = new Map(), undo = [], redo = [], dirty = false, them = null;
+let D = null, goc = new Map(), undo = [], redo = [], them = null;
 const msg = (t, loi = false) => { $('daMsg').textContent = t; $('daMsg').classList.toggle('loi', loi); };
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 
-// ---------------------------------------------------------------- mở file
-const cho = { dxf: null, pdf: null };
-async function nhanFile(files) {
-  for (const f of files) {
-    const n = f.name.toLowerCase();
-    if (n.endsWith('.json')) return moDuAn(f);
-    if (n.endsWith('.dxf')) cho.dxf = f; else if (n.endsWith('.pdf')) cho.pdf = f;
-    else return msg(`Không nhận file "${f.name}". Cần DXF, PDF hoặc file dự án .json.`, true);
-  }
-  if (!cho.dxf || !cho.pdf) return msg(`Đã nhận ${(cho.dxf || cho.pdf).name}. Chọn thêm file ${cho.dxf ? 'PDF bảng tiết diện' : 'DXF đường tim'}.`);
-  if (!boThayDoi()) return;
-  const { dxf, pdf } = cho; cho.dxf = cho.pdf = null;
-  try {
-    msg('Đang đọc PDF…'); await nextFrame();
-    const lines = await docPdf(await pdf.arrayBuffer());
-    const text = new TextDecoder('latin1').decode(await dxf.arrayBuffer());
-    msg('Đang dựng mô hình…'); await nextFrame();
-    const data = dung(text, lines, 'Cột ' + dxf.name.replace(/\.dxf$/i, ''));
-    batDau(data);
-    msg(`Đã dựng ${data.members.length} thanh từ ${dxf.name} và ${pdf.name}.`);
-    dirty = true;
-  } catch (e) { console.warn(e); msg('Không dựng được: ' + e.message, true); }
-}
-const boThayDoi = () => !dirty || confirm('Mô hình đang mở có thay đổi chưa lưu. Bỏ thay đổi và mở file khác?');
-function batDau(data, gocCu) {
+function batDau(data, gocCu, gopY) {
   dungThem();
   D = data; undo = []; redo = [];
   goc = gocCu || new Map(D.members.map((m) => [m.id, { ...m }]));
-  A.showScene(D);
-  $('suaSec').hidden = false; $('daSave').disabled = false;
+  A.showScene(D, gopY);
+  $('suaSec').hidden = false;
   $('chamList').innerHTML = '';
   nut(); baoCao(); themSec();
 }
@@ -94,31 +68,6 @@ function baoCao() {
   $('daRep').querySelector('summary').textContent = `${L.length} điều cần xem lại`;
   $('daRep').querySelector('ul').innerHTML = L.map(([c, t]) => `<li class="${c}">${esc(t)}</li>`).join('');
 }
-$('daIn').addEventListener('change', (e) => { const f = [...e.target.files]; e.target.value = ''; nhanFile(f); });
-$('daOpen').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) moDuAn(f); });
-window.addEventListener('dragover', (e) => e.preventDefault());
-window.addEventListener('drop', (e) => { e.preventDefault(); if (e.dataTransfer.files.length) nhanFile([...e.dataTransfer.files]); });
-
-// ---------------------------------------------------------------- lưu / mở dự án
-async function moDuAn(f) {
-  if (!boThayDoi()) return;
-  try {
-    const j = JSON.parse(await f.text());
-    if (j.app !== 'dung-cot-3d' || !j.data || !Array.isArray(j.data.members)) throw new Error('không phải file dự án của app này');
-    batDau(j.data, new Map(j.goc.map((m) => [m.id, m]))); dirty = false;
-    msg(`Đã mở dự án ${f.name}.`);
-  } catch (e) { msg('Không mở được dự án: ' + e.message, true); }
-}
-$('daSave').addEventListener('click', () => {
-  const a = document.createElement('a'), d = new Date(), p = (n) => String(n).padStart(2, '0');
-  const ten = D.title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').replace(/[^\w-]+/g, '_');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'dung-cot-3d', phien_ban: 1, luu: d.toISOString(), data: D, goc: [...goc.values()] })], { type: 'application/json' }));
-  a.download = `du_an_${ten}_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.json`;
-  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  dirty = false; msg('Đã lưu file dự án vào thư mục tải về.');
-});
-window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
-
 // ---------------------------------------------------------------- sửa + hoàn tác
 function nut() { $('daUndo').disabled = !undo.length; $('daRedo').disabled = !redo.length; }
 // fn(members mới, sections mới) sửa trên bản sao; bu lông + bản mã tính lại theo trạng thái mới
@@ -130,11 +79,12 @@ function sua(ten, fn) {
   undo.push([ten, D]); if (undo.length > 100) undo.shift();
   redo = []; doi(nx); msg(ten + '.');
 }
-function doi(nx) { D = nx; dirty = true; A.updateScene(D); nut(); baoCao(); themSec(); if ($('chamList').children.length) $('chamMsg').textContent = 'Mô hình đã đổi, nhấn "Kiểm tra" để cập nhật danh sách.'; }
+function doi(nx) { D = nx; henLuu(); A.updateScene(D); nut(); baoCao(); themSec(); if ($('chamList').children.length) $('chamMsg').textContent = 'Mô hình đã đổi, nhấn "Kiểm tra" để cập nhật danh sách.'; }
 function lui(tu, sang, t) { const x = tu.pop(); if (!x) return; sang.push([x[0], D]); doi(x[1]); msg(`${t}: ${x[0]}.`); }
 $('daUndo').addEventListener('click', () => lui(undo, redo, 'Đã hoàn tác'));
 $('daRedo').addEventListener('click', () => lui(redo, undo, 'Đã làm lại'));
 window.addEventListener('keydown', (e) => {
+  if (!cot) return;
   if (/^(TEXTAREA|INPUT)$/.test(e.target.tagName) && e.target.type !== 'checkbox') return;
   const k = e.key.toLowerCase();
   if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); e.shiftKey ? lui(redo, undo, 'Đã làm lại') : lui(undo, redo, 'Đã hoàn tác'); }
@@ -239,4 +189,154 @@ $('sCham').addEventListener('click', async () => {
   };
 });
 
-window.__dung = { nhanFile, data: () => D, undoCount: () => undo.length };
+// ---------------------------------------------------------------- file cột: tự lưu
+let cot = null, hen = 0, dangLuu = null, ban = 0, daLuu = 0, anh = null;      // cot = { file, ten, luc }
+const tt = (t, loi = false) => { $('luuTt').textContent = t; $('luuTt').classList.toggle('loi', loi); };
+function thongTin(data) {
+  const z = data.members.flatMap((m) => [m.p1[2], m.p2[2]]);
+  return { thanh: data.members.length, cao: +(z.reduce((a, b) => Math.max(a, b)) - z.reduce((a, b) => Math.min(a, b))).toFixed(2),
+    kg: Math.round(data.members.reduce((a, m) => a + m.A_cm2 * 1e-4 * m.length * 7850, 0)), anh };
+}
+const goiFile = (data, g, gopY) => JSON.stringify({ app: 'dung-cot-3d', phien_ban: 1, luu: new Date().toISOString(), meta: thongTin(data), data, goc: g, gop_y: gopY });
+function henLuu() { ban++; tt('Đang lưu…'); clearTimeout(hen); hen = setTimeout(luu, 800); }
+hooks.fbLuu = () => { if (cot) henLuu(); };
+async function luu() {                          // trả về true khi mọi sửa đổi đã nằm trên đĩa
+  clearTimeout(hen);
+  while (dangLuu) await dangLuu;
+  if (!cot || ban === daLuu) return true;
+  const b = ban, c = cot;
+  dangLuu = (async () => {
+    try {
+      const k = await kho.ghi(c.file, goiFile(D, [...goc.values()], A.fb.items), c.luc);
+      Object.assign(c, { file: k.file, ten: k.ten, luc: k.luc }); daLuu = b;
+      if (k.rieng) { tenCot(); msg(`File cột đã bị sửa ở nơi khác. Phần sửa của bạn được lưu thành cột riêng "${k.ten}".`, true); }
+      if (ban === daLuu) tt('Đã lưu');
+      return true;
+    } catch (e) { tt('Chưa lưu được: ' + e.message, true); return false; }
+  })();
+  const ok = await dangLuu; dangLuu = null;
+  return ok && ban !== daLuu ? luu() : ok;
+}
+const boLuu = () => kho.hoi('Chưa lưu được các sửa đổi mới nhất. Vẫn đóng và bỏ các sửa đổi đó?');
+function tenCot() { D.title = cot.ten; document.querySelector('#panel h1').textContent = document.title = cot.ten; }
+function chupAnh() {                            // ảnh nhỏ cho danh sách
+  const src = document.querySelector('#view canvas'); A.requestRender();
+  const c = document.createElement('canvas'); c.width = 200; c.height = 260;
+  const k = Math.max(c.width / src.width, c.height / src.height), w = src.width * k, h = src.height * k;
+  const g = c.getContext('2d'); g.fillStyle = '#eef1f5'; g.fillRect(0, 0, 200, 260); A.chup(); g.drawImage(src, (200 - w) / 2, (260 - h) / 2, w, h);
+  return c.toDataURL('image/jpeg', 0.8);
+}
+async function moCot(file) {
+  try {
+    if (!(await roiCot())) return;
+    const k = await kho.mo(file), j = k.duAn;
+    cot = { file: k.file, ten: k.ten, luc: k.luc }; ban = daLuu = 0; anh = (j.meta && j.meta.anh) || null;
+    j.data.title = k.ten;
+    $('nha').hidden = true;                      // hiện khung 3D trước để có kích thước đúng
+    window.dispatchEvent(new Event('resize')); await nextFrame();
+    batDau(j.data, new Map((j.goc || j.data.members).map((m) => [m.id, m])), j.gop_y);
+    tenCot(); tt('Đã lưu'); msg(k.ghiChu || '');
+    if (!anh) { await nextFrame(); anh = chupAnh(); ban++; await luu(); }
+  } catch (e) { cot = null; $('nha').hidden = false; baoNha('Không mở được cột: ' + e.message, true); veDs(); }
+}
+async function roiCot() {                       // lưu nốt trước khi rời cột đang mở
+  if (!cot) return true;
+  if (document.activeElement) document.activeElement.blur();
+  if (!(await luu()) && !boLuu()) return false;
+  clearTimeout(hen); cot = null; dungThem(); A.select(null); return true;
+}
+$('veDs').addEventListener('click', async () => { if (await roiCot()) { document.title = 'Dựng cột 3D'; $('nha').hidden = false; baoNha(''); veDs(); } });
+$('daGui').addEventListener('click', async () => { if (await luu()) guiCot(cot.file, msg); });
+async function guiCot(file, bao) { try { const p = await kho.gui(file); if (p) bao('Đã lưu bản để gửi: ' + p); } catch (e) { bao('Không lưu được bản để gửi: ' + e.message, true); } }
+
+// ---------------------------------------------------------------- màn hình danh sách cột
+let DS = [];
+function baoNha(t, loi = false) { $('nhaMsg').textContent = t; $('nhaMsg').classList.toggle('loi', loi); }
+const so1 = (v, n = 0) => Number(v).toLocaleString('vi-VN', { minimumFractionDigits: n, maximumFractionDigits: n });
+async function veDs() {
+  try { const r = await kho.ds(); DS = r.cot; $('nhaDir').textContent = r.thuMuc; } catch (e) { baoNha('Không đọc được thư mục cột: ' + e.message, true); DS = []; }
+  loc();
+}
+const khongDau = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
+function loc() {
+  const q = khongDau($('nhaTim').value.trim()), L = DS.filter((c) => khongDau(c.ten).includes(q));
+  $('nhaTrong').hidden = DS.length > 0; $('nhaTim').hidden = DS.length < 2;
+  $('nhaDs').innerHTML = L.map((c) => {
+    const m = c.meta || {}, img = /^data:image\/jpeg;base64,[\w+/=]+$/.test(m.anh || '') ? `<img alt="" src="${m.anh}">` : '';
+    const tin = c.loi ? `<span class="loi">${esc(c.loi)}</span>` : `${so1(m.thanh || 0)} thanh${m.cao ? ` · cao ${so1(m.cao, 1)} m` : ''}${m.kg ? ` · ${so1(m.kg)} kg` : ''}`;
+    return `<li data-f="${esc(c.file)}"><button class="mo" data-v="mo"${c.loi ? ' disabled' : ''}><span class="anh">${img}</span><b>${esc(c.ten)}</b></button>
+      <div class="muted">${tin}<br>Sửa lần cuối ${new Date(c.luc).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}</div>
+      <div class="row"><button data-v="ten">Đổi tên</button><button data-v="ban">Nhân bản</button><button data-v="gui">Gửi…</button><button data-v="xoa">Xóa</button></div></li>`;
+  }).join('') || (DS.length ? '<li class="muted">Không có cột nào khớp tên cần tìm.</li>' : '');
+}
+$('nhaTim').addEventListener('input', loc);
+$('nhaDs').addEventListener('click', async (e) => {
+  const b = e.target.closest('button'), li = b && b.closest('li'); if (!li) return;
+  const f = li.dataset.f, c = DS.find((x) => x.file === f);
+  try {
+    if (b.dataset.v === 'mo') return moCot(f);
+    if (b.dataset.v === 'gui') return guiCot(f, baoNha);
+    if (b.dataset.v === 'ban') { await kho.nhanBan(f); baoNha(`Đã nhân bản "${c.ten}".`); }
+    if (b.dataset.v === 'ten') { const t = await hoiTen(c.ten); if (!t || t === c.ten) return; await kho.doiTen(f, t); baoNha('Đã đổi tên.'); }
+    if (b.dataset.v === 'xoa') { if (!kho.hoi(`Xóa cột "${c.ten}"? File được chuyển vào Thùng rác, có thể khôi phục.`)) return; await kho.xoa(f); baoNha(`Đã chuyển "${c.ten}" vào Thùng rác.`); }
+  } catch (err) { baoNha(err.message, true); }
+  veDs();
+});
+function hoiTen(cu) {
+  const d = $('dlgTen'); $('tenMoi').value = cu; d.returnValue = ''; d.showModal(); $('tenMoi').select();
+  return new Promise((r) => d.addEventListener('close', () => r(d.returnValue === 'ok' ? $('tenMoi').value.trim() : null), { once: true }));
+}
+async function nhanCot(ds) {
+  try { const r = await kho.nhan(ds); if (r.length) baoNha(`Đã nhận ${r.length} cột.`); await veDs(); return r; } catch (e) { baoNha(e.message, true); return []; }
+}
+$('nhaNhan').addEventListener('click', () => nhanCot());
+$('nhaMoDir').addEventListener('click', () => kho.hienThuMuc().catch((e) => baoNha(e.message, true)));
+$('nhaDoiDir').addEventListener('click', async () => { try { if (await kho.chonThuMuc()) { baoNha('Đã đổi thư mục. Các cột cũ vẫn nằm ở thư mục trước.'); veDs(); } } catch (e) { baoNha(e.message, true); } });
+
+// ---------------------------------------------------------------- tạo cột mới
+const cho = { dxf: null, pdf: null };
+function veCho(loi = '') {
+  $('mDxf').textContent = cho.dxf ? cho.dxf.name : 'chưa chọn'; $('mPdf').textContent = cho.pdf ? cho.pdf.name : 'chưa chọn';
+  $('mTao').disabled = !(cho.dxf && cho.pdf); $('mMsg').textContent = loi;
+}
+function themCho(files) {
+  let loi = '';
+  for (const f of files) {
+    const n = f.name.toLowerCase();
+    if (n.endsWith('.dxf')) { cho.dxf = f; if (!$('mTen').value.trim()) $('mTen').value = f.name.replace(/\.dxf$/i, ''); }
+    else if (n.endsWith('.pdf')) cho.pdf = f;
+    else loi = n.endsWith('.dwg') ? 'App chưa đọc được DWG. Trong AutoCAD, dùng lệnh SAVEAS để lưu sang DXF.' : `Không nhận file "${f.name}". Cần file DXF và PDF.`;
+  }
+  veCho(loi);
+}
+function moMoi() { cho.dxf = cho.pdf = null; $('mTen').value = ''; veCho(); if (!$('dlgMoi').open) $('dlgMoi').showModal(); }
+$('nhaMoi').addEventListener('click', moMoi);
+$('mIn').addEventListener('change', (e) => { const f = [...e.target.files]; e.target.value = ''; themCho(f); });
+for (const b of document.querySelectorAll('dialog [data-dong]')) b.addEventListener('click', () => b.closest('dialog').close());
+$('mTao').addEventListener('click', async () => {
+  const { dxf, pdf } = cho; $('mTao').disabled = true;
+  try {
+    $('mMsg').textContent = 'Đang đọc PDF…'; await nextFrame();
+    const lines = await docPdf(await pdf.arrayBuffer()), text = new TextDecoder('latin1').decode(await dxf.arrayBuffer());
+    $('mMsg').textContent = 'Đang dựng mô hình…'; await nextFrame();
+    const ten = $('mTen').value.trim() || dxf.name.replace(/\.dxf$/i, ''), data = dung(text, lines, ten);
+    anh = null;
+    const k = await kho.tao(ten, goiFile(data, data.members, []));
+    $('dlgMoi').close(); await moCot(k.file);
+    if (cot) msg(`Đã dựng ${data.members.length} thanh từ ${dxf.name} và ${pdf.name}.`);
+  } catch (e) { console.warn(e); veCho('Không dựng được: ' + e.message); }
+});
+window.addEventListener('dragover', (e) => e.preventDefault());
+window.addEventListener('drop', async (e) => {      // thả DXF/PDF: tạo cột mới; thả .cot: nhận cột
+  e.preventDefault();
+  const F = [...e.dataTransfer.files]; if (!F.length) return;
+  const c = F.filter((f) => /\.(cot|json)$/i.test(f.name)), ban = F.filter((f) => !c.includes(f));
+  if (cot) return msg('Về "Danh sách cột" rồi thả file vào đó.', true);
+  if (c.length) await nhanCot(c.map(kho.duongDan));
+  if (ban.length) { if (!$('dlgMoi').open) moMoi(); themCho(ban); }
+});
+
+kho.khiMoFile((f) => { document.querySelectorAll('dialog[open]').forEach((d) => d.close()); moCot(f); });
+kho.khiSapDong(async () => { if (await roiCot()) kho.dong(); });
+veDs().then(() => kho.sanSang()).then((v) => { $('nhaBan').textContent = 'Phiên bản ' + v; });
+window.__dung = { data: () => D, undoCount: () => undo.length, cot: () => cot };
