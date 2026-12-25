@@ -41,6 +41,8 @@ Người dùng là kỹ sư kết cấu, soát mô hình 3D theo bản vẽ ch�
 - **Phần mềm Windows "Dựng cột 3D"** (`app/` = Electron: `main.cjs` cửa sổ + hộp thoại, `kho.cjs` đọc/ghi file cột,
   `bo_cai.nsi` bộ cài; giao diện `web/dung_cot.js` + `web/dung/`): nhiều cột, mỗi cột 1 file `.cot` trong Documents\Dung cot 3D,
   tự lưu, gửi/nhận file. Tạo cột từ DXF đường tim (3DLINE lớp Beam, số thanh BeamNo) + PDF bảng nhóm/tiết diện kiểu NC111-32.
+  Sửa tay: bu lông từng đầu thanh = `m.bl_tay[đầu]` ({doc, ngang, d} mm), bản mã = `data.bm_tay` (theo nút + thanh, vectơ 3D từ nút);
+  `banMa(members, sections, bm_tay)` tính lại sau mỗi lần sửa và áp phần sửa tay lên.
   Mã JS chuyển từ `src/*.py`; đổi quy tắc hướng cánh / bản mã phải sửa CẢ HAI bên.
   Đóng gói: `cd app && npm install && npm run dong-goi` (cần `makensis`, ~3 phút) -> `app/ban_cai/DungCot3D-Cai-<bản>.exe` (~104 MB,
   không commit vì quá giới hạn 100 MB của GitHub); ra bản mới thì tăng `version` trong `app/package.json`.

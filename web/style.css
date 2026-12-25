@@ -86,3 +86,15 @@ button.chinh { background: var(--accent); border-color: var(--accent); color: #f
 dialog { padding: 18px 20px; min-width: 360px; } dialog::backdrop { background: rgba(0,0,0,.4); }
 dialog input:not([type="file"]) { width: 100%; margin-top: 3px; }
 #luuTt { align-self: center; }
+/* sửa bu lông, bản mã */
+.khoi { border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; margin: 8px 0; }
+.bang { width: 100%; border-collapse: collapse; margin: 4px 0; } .bang th { font-weight: 500; color: var(--muted); text-align: left; }
+.bang td { padding: 1px 2px; } .bang tr.chon { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+#suaSec .bang input { width: 58px; } .bang select { margin: 0; } .bang button { padding: 0 7px; }
+#bmVe { position: absolute; right: 12px; bottom: 12px; width: min(440px, calc(100% - 24px)); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; box-shadow: 0 4px 18px rgba(0,0,0,.18); z-index: 5; }
+#bmVe .row { align-items: center; margin: 2px 0; min-height: 28px; } #bmVe b { flex: 1; }
+#bmVe input { width: 72px; font: inherit; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 2px 4px; }
+#bmSvg { user-select: none; width: 100%; height: min(380px, 48vh); display: block; touch-action: none; background: var(--view); border-radius: 5px; }
+#bmSvg .th { fill: none; stroke: var(--muted); stroke-dasharray: 6 4; } #bmSvg .bm { fill: color-mix(in srgb, var(--accent) 16%, transparent); stroke: var(--accent); }
+#bmSvg .bu { fill: #c92a2a; stroke: #fff; } #bmSvg .bu.canh { fill: #2b8a3e; } #bmSvg .kt { fill: var(--fg); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+#bmSvg .dinh { fill: var(--panel); stroke: var(--accent); cursor: move; } #bmSvg .dinh.chon { fill: #ff7a00; stroke: #ff7a00; } #bmSvg .giua { fill: var(--accent); fill-opacity: .35; stroke: none; cursor: copy; }

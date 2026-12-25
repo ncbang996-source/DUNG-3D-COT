@@ -83,7 +83,7 @@ new ResizeObserver(resize).observe(view);
 let DATA, members, byId, sections;
 const meshes = new Map();       // id -> mesh
 // Chế độ dựng/sửa (web/dung_cot.js) gắn vào đây; app xem thường để trống
-const hooks = { setVariant: null, onSelect: null, pick: null, fbLuu: null };
+const hooks = { setVariant: null, onSelect: null, pick: null, fbLuu: null, onPlate: null, onBolt: null };
 const state = { colorBy: 'section', selected: null, fSection: '', fType: '', fGroup: '', ghost: true };
 
 function frameOf(m, v) {
@@ -756,8 +756,14 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   }
   if (hooks.pick && hooks.pick(hit, e)) return;
   if (hit && $('orbitPick').checked) setPivot(hit.point, hit.object);
-  if (hit && hit.object.userData.bolts && hit.instanceId !== undefined) { select(null); showBolt(hit.instanceId); return; }
-  if (hit && hit.object.userData.plate !== undefined) { select(null); showPlate(hit.object.userData.plate); return; }
+  if (hit && hit.object.userData.bolts && hit.instanceId !== undefined) {
+    if (hooks.onBolt && hooks.onBolt(hit.instanceId)) return;
+    select(null); showBolt(hit.instanceId); return;
+  }
+  if (hit && hit.object.userData.plate !== undefined) { select(null); showPlate(hit.object.userData.plate);
+    if (hooks.onPlate) hooks.onPlate(hit.object.userData.plate);
+    return;
+  }
   select(hit ? hit.object.userData.id : null);
 });
 
@@ -1022,4 +1028,4 @@ function requestRender() {
 
 // cho kiểm thử tự động
 window.__app = { select, state, meshes, byId: () => byId, camera, controls, requestRender, addMeasurePoint, setMeasure,
-  fb, setFb, hooks, chup: () => renderer.render(scene, camera), showScene, updateScene, data: () => DATA, setPivot, scene, THREE, CSS2DObject, download, measure };
+  fb, setFb, hooks, showPlate, chup: () => renderer.render(scene, camera), showScene, updateScene, data: () => DATA, setPivot, scene, THREE, CSS2DObject, download, measure };

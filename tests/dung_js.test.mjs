@@ -5,6 +5,7 @@ import { readFileSync as R } from 'fs';
 import { docPdf } from '../web/dung/doc_pdf.js';
 import { dung } from '../web/dung/dung.js';
 import * as S from '../web/dung/sua.js';
+import { banMa, cachMep } from '../web/dung/ban_ma.js';
 
 const at = (p) => new URL('../' + p, import.meta.url), dxf = R(at('data/NC111-32.dxf'), 'latin1');
 const lines = await docPdf(R(at('data/TIET_DIEN_NC111-32.pdf'))), js = dung(dxf, lines, 'x'), py = JSON.parse(R(at('web/data/scene.json')));
@@ -45,5 +46,35 @@ test('sửa 4 mặt giữ đối xứng', () => {
     S.doiHuong(ds, m, m.variant.startsWith('in') ? 'out-' : 'in-');
     for (const x of ds) { assert.ok(near(x.m.e1, x.op.f(m.e1), 1e-5) && near(x.m.e2, x.op.f(m.e2), 1e-5)); }
     S.keoDau(ds, 0, 50); for (const x of ds) assert.ok(near(x.doi ? x.m.p2d : x.m.p1d, x.op.f(m.p1d), 2e-4));
+  }
+});
+test('bản mã, bu lông sửa tay: đối xứng gương, giữ qua lần tính lại, trả về như cũ', () => {
+  const ref = js.plates.find((p) => p.on_leg && S.banMaDoiXung(js.members, p, 'xoay', js.plates).length === 4 && p.members.length > 1);
+  const nx = { plates: js.plates, members: js.members.map((m) => ({ ...m })) }, k = (v) => Math.round(v * 1e5);
+  const hinh = [[-0.1, -0.12], [0.13, -0.1], [0.1, 0.15], [-0.12, 0.1]].map(([a, b]) => ref.a1.map((v, i) => v * a + ref.a2[i] * b));
+  assert.equal(S.datBanMa(nx, ref, 'xoay', { hinh, t_mm: 14 }), 4);
+  const m = nx.members.find((x) => x.rule === 'face' && js.bolts.some((b) => b.kind === 'member' && b.id === x.id && b.dau === 0) && S.doiXung(nx.members, x, 'guong').length === 8), dau = 0;
+  S.datBuLong(S.doiXung(nx.members, m, 'guong'), dau, [{ doc: 40, ngang: 4, d: 16 }, { doc: 95, ngang: -4, d: 16 }]);
+  const r = banMa(nx.members, js.sections, nx.bm_tay), sp = r.plates.filter((p) => p.sua_tay);
+  assert.equal(sp.length, 4); assert.equal(r.plates.length, js.plates.length);
+  const a0 = sp[0].area_m2; for (const p of sp) { assert.equal(p.t_mm, 14); assert.ok(Math.abs(p.area_m2 - a0) < 3e-5); }
+  // tập bu lông của các thanh vừa sửa đối xứng qua mặt x = 0
+  const ids = new Set(S.doiXung(nx.members, m, 'guong').map((x) => x.m.id)), B = r.bolts.filter((b) => b.kind === 'member' && ids.has(b.id));
+  assert.equal(ids.size, 8); assert.ok(B.length >= 16);
+  // (bỏ phần lệch theo trục bu lông: cặp chữ X lật gương thì thanh ngoài thành thanh trong)
+  const lech = (b, c) => { const d = [c.p[0] + b.p[0], c.p[1] - b.p[1], c.p[2] - b.p[2]], t = d.reduce((x, v, i) => x + v * c.axis[i], 0); return Math.hypot(...d.map((v, i) => v - t * c.axis[i])) + (Math.abs(t) > 0.04 ? 1 : 0); };
+  for (const b of B) assert.ok(B.some((c) => lech(b, c) < 1e-3), 'thiếu bu lông đối xứng');
+  S.datBanMa(nx, ref, 'xoay', null); for (const x of nx.members) delete x.bl_tay;
+  const v = banMa(nx.members, js.sections, nx.bm_tay); assert.deepEqual(v.plates, js.plates); assert.deepEqual(v.bolts, js.bolts);
+});
+test('bản mã cạnh thẳng bao trọn hình cũ', () => {
+  for (const p of js.plates.filter((x) => x.kind === 'gusset')) { const q = S.gonHinh(p.poly); assert.ok(q.length <= 8 && !S.tuCat(q)); for (const v of p.poly) assert.ok(cachMep(v, q) > -1e-6); }
+});
+test('mỗi bản mã sửa tay chỉ đổi đúng bản mã đó, ở mọi nút và mọi phạm vi', () => {
+  for (const pv of ['mot', 'xoay', 'guong']) for (const ref of js.plates.filter((p) => p.kind === 'gusset')) {
+    const nx = { members: js.members, plates: js.plates }, n = S.datBanMa(nx, ref, pv, { t_mm: 14 });
+    const r = banMa(nx.members.map((m) => ({ ...m })), js.sections, nx.bm_tay), sp = r.plates.filter((p) => p.sua_tay);
+    assert.equal(r.plates.length, js.plates.length); assert.equal(sp.length, n, `${pv} ${ref.nut} ${ref.members}`);
+    assert.ok(sp.some((p) => p.nut === ref.nut && p.members.join() === ref.members.join()));
   }
 });

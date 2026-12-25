@@ -107,6 +107,53 @@ await the('NC111-32').locator('.mo').click(); await luuXong(); assert.equal(awai
 const f1 = KHO + '/NC111-32.cot', cu = readFileSync(f1); writeFileSync(f1, cu); utimesSync(f1, new Date(), new Date(Date.now() + 5000));
 await sel(585); await page.click('#sLung'); await luuXong(); assert.match(await txt('#daMsg'), /cột riêng/); assert.deepEqual(readFileSync(f1), cu);
 await veDs();
+// ---- sửa từng bu lông và bản mã
+await the('Cột số 2').locator('.mo').click(); await luuXong();
+const T = (fn, x) => page.evaluate(fn, x), e0 = await all();
+const px3 = (p, lui) => T(([q, l]) => { const A = window.__app, V = A.THREE.Vector3, t = new V(...q); A.controls.target.copy(t); A.camera.position.copy(t).add(new V(...l)); A.controls.update(); A.camera.updateMatrixWorld(); const r = document.querySelector('#view canvas').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, [p, lui]);
+const bl = await T(() => { const D = window.__dung.data(), g = new Set(D.members.filter((m) => m.rule === 'face' && m.face === '-y').map((m) => m.id)); return D.bolts.find((b) => b.kind === 'member' && g.has(b.id) && b.stt === 1); });
+await page.mouse.click(...await px3(bl.p, [0, -0.5, 0]));              // nhấn đúng con bu lông trên mô hình
+assert.equal(await T(() => window.__app.state.selected), bl.id); assert.equal(await page.locator('#bBang tr.chon td').first().innerText(), '2'); await shot('w_5_bulong');
+const o1 = page.locator('#bBang tr').nth(1), pb = (id, k, i) => T(([a, b, c]) => window.__dung.data().bolts.find((x) => x.kind === 'member' && x.id === a && x.dau === b && x.stt === c)?.p, [id, k, i]);
+const v1 = Number(await o1.locator('[data-c=doc]').inputValue());
+await o1.locator('[data-c=doc]').fill(String(v1 + 20)); await o1.locator('[data-c=doc]').press('Tab');
+const p1 = await pb(bl.id, bl.dau, 1); assert.ok(Math.abs(Math.hypot(...p1.map((v, i) => v - bl.p[i])) - 0.02) < 2e-4);
+assert.equal(await T(() => window.__dung.data().members.filter((m) => m.bl_tay).length), 4);
+await page.fill('#sKeo', '-10'); await page.selectOption('#sDau', String(bl.dau)); await page.click('#sKeoOk');       // cắt đầu thanh: bu lông đặt tay đứng yên
+assert.ok(Math.hypot(...(await pb(bl.id, bl.dau, 1)).map((v, i) => v - p1[i])) < 2e-4);
+await page.click('#bThem'); assert.ok(await page.locator('#bBang tr').count() >= 3);
+await page.locator('#bBang tr').first().locator('[data-c=ngang]').fill('999'); await page.keyboard.press('Tab'); assert.match(await txt('#daMsg'), /ngoài cánh/);
+await page.locator('#bBang tr').first().locator('[data-c=doc]').fill('5'); await page.keyboard.press('Tab');
+assert.ok(await T(() => window.__dung.data().report.plates.warnings.some((w) => /cách đầu thanh 5 mm/.test(w))));
+await page.click('#bGoc'); await page.click('#sGoc'); assert.equal(await T(() => window.__dung.data().members.filter((m) => m.bl_tay).length), 0);
+// bản mã trên mặt trước, có bắt thanh cánh
+const k0 = await T(() => window.__dung.data().plates.findIndex((p) => p.on_leg && p.kind === 'gusset' && p.n[1] < -0.9 && p.members.length > 1));
+const P = (k) => T((i) => window.__dung.data().plates[i], k), p0 = await P(k0);
+await T((k) => { const A = window.__app, p = window.__dung.data().plates[k]; A.select(null); A.showPlate(k); A.hooks.onPlate(k); A.setPivot(new A.THREE.Vector3(...p.node)); A.camera.position.copy(new A.THREE.Vector3(...p.node)).add(new A.THREE.Vector3(0.3, -1.1, 0.15)); A.controls.update(); }, k0);
+await page.locator('#bmVe').waitFor(); assert.match(await txt('#sDs'), /4 bản mã/); await page.waitForTimeout(200); await shot('w_6_banma');
+await page.click('#bmGon'); const p2 = await P(k0); assert.ok(p2.poly.length <= 8 && p2.area_m2 >= p0.area_m2); assert.equal(await T(() => window.__dung.data().plates.filter((p) => p.sua_tay).length), 4);
+const dt = (await T(() => window.__dung.data().plates.filter((p) => p.sua_tay).map((p) => p.area_m2))); assert.ok(Math.max(...dt) - Math.min(...dt) < 2e-5);
+const dinh = await page.locator('#bmSvg .dinh').first().boundingBox(), kc = await T(() => { const r = document.querySelector('#bmSvg'), q = r.getScreenCTM(); return q.a; });
+const cx = dinh.x + dinh.width / 2, cy = dinh.y + dinh.height / 2, tam = await page.locator('#bmSvg').boundingBox(), hx = Math.sign(cx - tam.x - tam.width / 2);
+await page.mouse.move(cx, cy); await page.mouse.down(); await page.mouse.move(cx + hx * 15 * kc, cy, { steps: 4 }); await page.mouse.move(cx + hx * 30 * kc, cy, { steps: 4 }); await page.mouse.up();
+const p3 = await P(k0); assert.ok(p3.area_m2 > p2.area_m2, 'kéo đỉnh ra ngoài phải to thêm'); await shot('w_7_keo');
+await page.fill('#bmX', '37'); await page.locator('#bmX').press('Tab');
+await page.selectOption('#bmT', '12'); assert.equal((await P(k0)).t_mm, 12); assert.ok(await T(() => window.__dung.data().members.some((m) => [m.poff1, m.poff2].some((o) => o && Math.abs(Math.hypot(...o) - 0.012) < 1e-5))));
+const nb = (await P(k0)).leg_bolts; await page.click('#bmBuThem'); assert.equal((await P(k0)).leg_bolts, nb + 1);
+await page.locator('#bmBang tr').first().locator('[data-c=doc]').fill('-90'); await page.keyboard.press('Tab'); assert.equal(Math.round(Number(await page.locator('#bmBang tr').first().locator('[data-c=doc]').inputValue())), -90);
+{ const q = await P(k0), l = q.lo.filter((b) => b.canh !== undefined), a = l.map((b) => b.p); assert.ok(Math.abs(Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]) - 0.09) < 1e-3 || q.leg_bolts !== 4, 'bu lông đầu cách bu lông giữa 90 mm'); }
+await luuXong(); const e1 = await all(); await veDs(); await the('Cột số 2').locator('.mo').click(); await luuXong(); assert.equal(await all(), e1);
+// sửa thanh khác xong bản mã sửa tay vẫn còn
+await sel(1 + (await T(() => Math.min(...window.__dung.data().members.filter((m) => m.rule === 'plan').map((m) => m.id)))) - 1); await page.click('#sLung');
+assert.equal(await T(() => window.__dung.data().plates.filter((p) => p.sua_tay && p.t_mm === 12).length), 4);
+const mo2 = (k) => T((i) => { const A = window.__app; A.select(null); A.showPlate(i); A.hooks.onPlate(i); }, k), so = () => T(() => window.__dung.data().plates.length);
+const k1 = await T(() => window.__dung.data().plates.findIndex((p) => p.sua_tay)), n0 = await so(); const mem = (await P(k1)).members[0], nut = (await P(k1)).node;
+await mo2(k1); await page.click('#bmXoa'); assert.equal(await so(), n0 - 4); assert.ok(await page.locator('#bmForm').isHidden());
+await sel(mem); await page.selectOption('#bDau', await T(([i, q]) => { const m = window.__dung.data().members.find((x) => x.id === i); return Math.hypot(...m.p1.map((v, j) => v - q[j])) < 1e-4 ? '0' : '1'; }, [mem, nut]));
+await page.click('#bmThem'); assert.equal(await so(), n0); await page.locator('#bmForm').waitFor();
+await page.click('#bmGoc'); await page.check('#cNut'); await page.click('#sCham'); await page.waitForFunction(() => /\d+ cặp chạm nhau\. /.test(document.getElementById('chamMsg').textContent)); console.log('Cả nút:', await txt('#chamMsg'));
+while (!(await page.locator('#daUndo').isDisabled())) await page.click('#daUndo');
+assert.equal(await all(), e1); await luuXong(); await veDs();
 // gửi, nhận, đổi tên, nhân bản, xóa, tìm (hộp thoại Windows được giả lập)
 const goi = TMP + '/gui.cot';
 await el.evaluate(({ dialog, shell }, p) => { dialog.showSaveDialog = async () => ({ filePath: p }); dialog.showOpenDialog = async () => ({ filePaths: [p] }); dialog.showMessageBoxSync = () => 0; shell.showItemInFolder = () => {}; }, goi);

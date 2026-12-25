@@ -16,7 +16,7 @@ node tools/build_standalone.mjs
 ```
 
 ## Phần mềm Windows "Dựng cột 3D"
-Dùng cho nhiều cột: tạo cột mới từ file DXF đường tim và PDF bảng nhóm, tiết diện (cùng kiểu NC111-32), sửa tay từng thanh,
+Dùng cho nhiều cột: tạo cột mới từ file DXF đường tim và PDF bảng nhóm, tiết diện (cùng kiểu NC111-32), sửa tay từng thanh, bu lông, bản mã,
 hoàn tác, tự lưu. Mỗi cột là một file `.cot` trong `Documents\Dung cot 3D`; gửi file này cho người khác, họ bấm "Nhận file cột"
 hoặc nhấn đúp để mở. Chạy trên máy, không cần mạng. Cách đóng gói bộ cài: xem `CLAUDE.md`.
 

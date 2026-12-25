@@ -3,7 +3,7 @@ import { docDxf } from './doc_dxf.js';
 import { docBang, ghep } from './doc_bang.js';
 import { tietDien } from './tiet_dien.js';
 import { huongCanh, isLeg, Khoi, cham, nutChung, vungNut, Than, khungThanh, doDich, canhTai } from './huong_canh.js';
-import { banMa, hinhThanh } from './ban_ma.js';
+import { banMa, hinhThanh, cachMep } from './ban_ma.js';
 import { add, round, roundV, dist, key } from './vec.js';
 
 export function dung(dxfText, bangLines, title) {
@@ -58,13 +58,26 @@ export function khoiCua(m, lib) {
   const s = lib[m.section], { P1, P2, u, e1, e2 } = hinhThanh(m);
   return new Khoi(m.poff1 ? add(P1, m.poff1) : P1, m.poff2 ? add(P2, m.poff2) : P2, u, e1, e2, m.g.map((v) => v / 1000), s.b / 1000, s.t / 1000);
 }
-// Mọi cặp thanh chạm nhau ngoài vùng nút: [{a, b, p}]
-export function kiemCham(members, lib) {
+// Mọi cặp thanh chạm nhau: [{a, b, p}]. caNut: tính cả chỗ các thanh gặp nhau tại nút, và thanh đâm vào bản mã ({a, bm, p})
+export function kiemCham(members, lib, caNut = false, plates = []) {
   const K = members.map((m) => khoiCua(m, lib)), out = [];
   for (let i = 0; i < K.length; i++) for (let j = i + 1; j < K.length; j++) {
-    const p = cham(K[i], K[j], nutChung(members[i], members[j]), vungNut(K[i], K[j]));
+    const p = cham(K[i], K[j], caNut ? [] : nutChung(members[i], members[j]), vungNut(K[i], K[j]));
     if (p) out.push({ a: members[i].id, b: members[j].id, p: roundV(p, 4) });
   }
+  if (caNut) plates.forEach((pl, bm) => {
+    if (pl.kind === 'filler') return;
+    const xs = pl.poly.flat(), R = Math.max(...xs.map(Math.abs)) * 1.5 + pl.t_mm / 1000;
+    K.forEach((k, i) => {
+      if (k.lo.some((v, c) => v > pl.origin[c] + R || k.hi[c] < pl.origin[c] - R)) return;
+      const p = k.samples().find((q) => {
+        const d = q.map((v, c) => v - pl.origin[c]), s = d[0] * pl.thick_dir[0] + d[1] * pl.thick_dir[1] + d[2] * pl.thick_dir[2];
+        if (s < 0.5e-3 || s > pl.t_mm / 1000 - 0.5e-3) return false;
+        return cachMep([d[0] * pl.a1[0] + d[1] * pl.a1[1] + d[2] * pl.a1[2], d[0] * pl.a2[0] + d[1] * pl.a2[1] + d[2] * pl.a2[2]], pl.poly) > 0.5e-3;
+      });
+      if (p) out.push({ a: members[i].id, bm, p: roundV(p, 4) });
+    });
+  });
   return out;
 }
 
