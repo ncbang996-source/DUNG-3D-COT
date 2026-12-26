@@ -29,11 +29,14 @@ const txt = (s) => page.locator(s).innerText();
 const luuXong = () => page.waitForFunction(() => document.getElementById('luuTt').textContent === 'Đã lưu');
 const veDs = async () => { await page.click('#veDs'); await page.locator('#nha').waitFor(); await page.waitForTimeout(150); };
 const the = (ten) => page.locator('#nhaDs li').filter({ has: page.locator('b', { hasText: new RegExp('^' + ten + '$') }) });
-async function taoCot(ten) {
+// chữ của cột trước còn trên màn hình -> xóa để khỏi tưởng cột mới đã mở / lưu xong
+const xoaChu = () => page.evaluate(() => { for (const i of ['daMsg', 'luuTt']) document.getElementById(i).textContent = ''; });
+async function taoCot(ten, go) {
   await page.click('#nhaMoi'); await page.setInputFiles('#mIn', [DXF]); assert.ok(await page.locator('#mTao').isDisabled());
   await page.setInputFiles('#mIn', [PDF]); if (ten) await page.fill('#mTen', ten);
   if (!ten) await shot('w_1_moi');
-  await page.click('#mTao'); await page.waitForFunction(() => /Đã dựng/.test(document.getElementById('daMsg').textContent), null, { timeout: 60000 }); await luuXong();
+  await page.setChecked('#mGo', !!go);
+  await xoaChu(); await page.click('#mTao'); await page.waitForFunction(() => /Đã dựng/.test(document.getElementById('daMsg').textContent), null, { timeout: 60000 }); await luuXong();
 }
 
 await mo(); await shot('w_0_trong');
@@ -95,20 +98,20 @@ await page.evaluate(() => { const A = window.__app; A.fb.items.push({ no: 1, tex
 const d2 = await all(); assert.notEqual(d2, d1); await dong();
 await mo(); await page.waitForTimeout(200); await shot('w_3_ds');
 assert.match(await the('NC111-32').innerText(), /664 thanh · cao/);
-await the('NC111-32').locator('.mo').click(); await luuXong();
+await xoaChu(); await the('NC111-32').locator('.mo').click(); await luuXong();
 assert.equal(await all(), d2); assert.equal(await page.evaluate(() => window.__app.fb.items[0].text), 'thử góp ý');
 await sel(585); await page.selectOption('#sPham', 'xoay'); await page.click('#sGoc'); assert.equal((await M(585)).section, a0.section);
 // cột thứ hai độc lập với cột thứ nhất
 await luuXong(); const d3 = await all(); await veDs(); await taoCot('Cột số 2');
 assert.equal(await page.evaluate(() => window.__app.fb.items.length + window.__dung.undoCount()), 0);
 await sel(600); await page.click('#sXoa'); await luuXong(); await veDs();
-await the('NC111-32').locator('.mo').click(); await luuXong(); assert.equal(await all(), d3);
+await xoaChu(); await the('NC111-32').locator('.mo').click(); await luuXong(); assert.equal(await all(), d3);
 // file bị người khác thay trong lúc đang mở -> lưu thành bản riêng
 const f1 = KHO + '/NC111-32.cot', cu = readFileSync(f1); writeFileSync(f1, cu); utimesSync(f1, new Date(), new Date(Date.now() + 5000));
 await sel(585); await page.click('#sLung'); await luuXong(); assert.match(await txt('#daMsg'), /cột riêng/); assert.deepEqual(readFileSync(f1), cu);
 await veDs();
 // ---- sửa từng bu lông và bản mã
-await the('Cột số 2').locator('.mo').click(); await luuXong();
+await xoaChu(); await the('Cột số 2').locator('.mo').click(); await luuXong();
 const T = (fn, x) => page.evaluate(fn, x), e0 = await all();
 const px3 = (p, lui) => T(([q, l]) => { const A = window.__app, V = A.THREE.Vector3, t = new V(...q); A.controls.target.copy(t); A.camera.position.copy(t).add(new V(...l)); A.controls.update(); A.camera.updateMatrixWorld(); const r = document.querySelector('#view canvas').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, [p, lui]);
 const bl = await T(() => { const D = window.__dung.data(), g = new Set(D.members.filter((m) => m.rule === 'face' && m.face === '-y').map((m) => m.id)); return D.bolts.find((b) => b.kind === 'member' && g.has(b.id) && b.stt === 1); });
@@ -142,7 +145,7 @@ await page.selectOption('#bmT', '12'); assert.equal((await P(k0)).t_mm, 12); ass
 const nb = (await P(k0)).leg_bolts; await page.click('#bmBuThem'); assert.equal((await P(k0)).leg_bolts, nb + 1);
 await page.locator('#bmBang tr').first().locator('[data-c=doc]').fill('-90'); await page.keyboard.press('Tab'); assert.equal(Math.round(Number(await page.locator('#bmBang tr').first().locator('[data-c=doc]').inputValue())), -90);
 { const q = await P(k0), l = q.lo.filter((b) => b.canh !== undefined), a = l.map((b) => b.p); assert.ok(Math.abs(Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]) - 0.09) < 1e-3 || q.leg_bolts !== 4, 'bu lông đầu cách bu lông giữa 90 mm'); }
-await luuXong(); const e1 = await all(); await veDs(); await the('Cột số 2').locator('.mo').click(); await luuXong(); assert.equal(await all(), e1);
+await luuXong(); const e1 = await all(); await veDs(); await xoaChu(); await the('Cột số 2').locator('.mo').click(); await luuXong(); assert.equal(await all(), e1);
 // sửa thanh khác xong bản mã sửa tay vẫn còn
 await sel(1 + (await T(() => Math.min(...window.__dung.data().members.filter((m) => m.rule === 'plan').map((m) => m.id)))) - 1); await page.click('#sLung');
 assert.equal(await T(() => window.__dung.data().plates.filter((p) => p.sua_tay && p.t_mm === 12).length), 4);
@@ -154,6 +157,17 @@ await page.click('#bmThem'); assert.equal(await so(), n0); await page.locator('#
 await page.click('#bmGoc'); await page.check('#cNut'); await page.click('#sCham'); await page.waitForFunction(() => /\d+ cặp chạm nhau\. /.test(document.getElementById('chamMsg').textContent)); console.log('Cả nút:', await txt('#chamMsg'));
 while (!(await page.locator('#daUndo').isDisabled())) await page.click('#daUndo');
 assert.equal(await all(), e1); await luuXong(); await veDs();
+// tự gỡ chạm: khi tạo cột và bằng nút bấm cho cùng kết quả, hoàn tác được, sửa tiếp vẫn giữ
+await taoCot('Gỡ sẵn', true); const g1 = JSON.parse(await all()); assert.ok(g1.go_cham && g1.plates.length > 400); await luuXong(); await veDs();
+await taoCot('Gỡ sau'); const h0 = await all(); await page.click('#sGo');
+await page.waitForFunction(() => /cặp chạm nhau\. .*đầu thanh/.test(document.getElementById('chamMsg').textContent), null, { timeout: 90000 });
+console.log('Sau gỡ:', await txt('#chamMsg')); assert.ok(parseInt(await txt('#chamMsg')) <= 25);
+const h1 = JSON.parse(await all()); assert.deepEqual(h1.members, g1.members); assert.deepEqual(h1.plates, g1.plates);
+await page.locator('#chamList button').first().click(); await page.waitForTimeout(200); await shot('g_1_cham');
+for (const [ten, t, c] of [['g_2_goc_cot', [-1.35, -1.35, 34], [0.7, 0.6, 0.35]], ['g_3_nut_canh', [-2.33, -2.33, 22.73], [-0.5, -1.3, 0.2]], ['g_4_vach', [0, 0, 27.78], [0.9, -1.5, 1.3]], ['g_5_xa', [-1, -1, 39.5], [-1.1, -1.2, 0.7]], ['g_6_giua', [0, -2.33, 22.73], [0.3, -1.4, 0.3]], ['g_7_vach_mat', [-1.17, -2.33, 22.73], [0.3, 0.9, 0.5]]]) { if (!OUT) break; await T(([q, l]) => { const A = window.__app, V = A.THREE.Vector3, v = new V(...q); A.select(null); A.controls.target.copy(v); A.camera.position.copy(v).add(new V(...l)); A.controls.update(); A.requestRender(); }, [t, c]); await page.waitForTimeout(250); await shot(ten); }
+const kg = await T(() => window.__dung.data().plates.findIndex((p) => p.mat_cot && p.on_leg && p.tu)); await mo2(kg); const bg = (await P(kg)).leg_bolts; await page.selectOption('#sPham', 'xoay'); await page.click('#bmBuThem'); assert.equal((await P(kg)).leg_bolts, bg + 1); assert.equal(await T(() => window.__dung.data().plates.filter((p) => p.sua_tay).length), 4);
+while (!(await page.locator('#daUndo').isDisabled())) await page.click('#daUndo');
+assert.equal(await all(), h0); await luuXong(); await veDs();
 // gửi, nhận, đổi tên, nhân bản, xóa, tìm (hộp thoại Windows được giả lập)
 const goi = TMP + '/gui.cot';
 await el.evaluate(({ dialog, shell }, p) => { dialog.showSaveDialog = async () => ({ filePath: p }); dialog.showOpenDialog = async () => ({ filePaths: [p] }); dialog.showMessageBoxSync = () => 0; shell.showItemInFolder = () => {}; }, goi);

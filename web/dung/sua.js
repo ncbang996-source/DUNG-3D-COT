@@ -49,6 +49,7 @@ export function keoDau(ds, k, mm) {            // kéo dài (+) / cắt ngắn (
     if (dist(P[0], P[1]) + mm / 1000 < 0.05) throw new Error(`Thanh ${m.id} sẽ ngắn hơn 50 mm.`);
     P[e] = add(P[e], mul(dv, mm / 1000));
     if (m.bl_tay && m.bl_tay[e]) { m.bl_tay = [...m.bl_tay]; m.bl_tay[e] = m.bl_tay[e].map((b) => ({ ...b, doc: round(b.doc + mm, 1) })); }   // bu lông sửa tay đứng yên
+    if (e === 0 && m.bends) m.bends = m.bends.map((b) => ({ ...b, x0: round(b.x0 + mm, 1), x1: round(b.x1 + mm, 1) }));     // chỗ bẻ cánh đứng yên
     [m.p1d, m.p2d] = P.map((p) => roundV(p, 5));
     m.length = round(dist(P[0], P[1]), 4);
   }
@@ -104,13 +105,16 @@ export function banMaDoiXung(members, ref, phamVi, plates = null) {
 export function datBanMa(nx, ref, phamVi, va) {
   const ds = banMaDoiXung(nx.members, ref, phamVi, va && va.buoc ? null : nx.plates);
   let tay = [...(nx.bm_tay || [])];
+  const by = new Map(nx.members.map((m) => [m.id, m]));
+  const ung = (op, id) => { const m = by.get(id); if (!m || op === OPS[0]) return m && id; const a = op.f(m.p1), b = op.f(m.p2), o = nx.members.find((x) => (dist(x.p1, a) < 3e-3 && dist(x.p2, b) < 3e-3) || (dist(x.p1, b) < 3e-3 && dist(x.p2, a) < 3e-3)); return o && o.id; };
   for (const { nut, thanh, n, op } of ds) {
     const cu = timTay(tay, nut, n, thanh);
     tay = tay.filter((t) => t !== cu);
     if (!va) continue;
     const { xoa, ...giu } = cu || {}, t = { ...giu, ...va, nut, thanh, n };
+    delete t.tu;                                  // từ đây là bản mã người dùng sửa, tự gỡ chạm không động vào
     if (va.hinh) t.hinh = va.hinh.map((v) => roundV(op.f(v), 6));
-    if (va.bu) t.bu = va.bu.map((b) => ({ v: roundV(op.f(b.v), 6), d: b.d }));
+    if (va.bu) t.bu = va.bu.map((b) => { const i = b.id === undefined ? undefined : ung(op, b.id); return { v: roundV(op.f(b.v), 6), d: b.d, ...(i === undefined ? {} : { id: i }) }; });
     tay.push(t);
   }
   nx.bm_tay = tay;

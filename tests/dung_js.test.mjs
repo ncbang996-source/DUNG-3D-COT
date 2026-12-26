@@ -6,6 +6,7 @@ import { docPdf } from '../web/dung/doc_pdf.js';
 import { dung } from '../web/dung/dung.js';
 import * as S from '../web/dung/sua.js';
 import { banMa, cachMep } from '../web/dung/ban_ma.js';
+import { goCham, kiemHet, lopBuLong } from '../web/dung/go_cham.js';
 
 const at = (p) => new URL('../' + p, import.meta.url), dxf = R(at('data/NC111-32.dxf'), 'latin1');
 const lines = await docPdf(R(at('data/TIET_DIEN_NC111-32.pdf'))), js = dung(dxf, lines, 'x'), py = JSON.parse(R(at('web/data/scene.json')));
@@ -77,4 +78,20 @@ test('mỗi bản mã sửa tay chỉ đổi đúng bản mã đó, ở mọi n�
     assert.equal(r.plates.length, js.plates.length); assert.equal(sp.length, n, `${pv} ${ref.nut} ${ref.members}`);
     assert.ok(sp.some((p) => p.nut === ref.nut && p.members.join() === ref.members.join()));
   }
+});
+test('tự gỡ chạm: gần hết chạm, 4 mặt giống nhau, chạy lại không đổi, giữ phần sửa tay', () => {
+  const nx = { ...js, members: js.members.map((m) => ({ ...m })), sections: { ...js.sections } }, m0 = nx.members.find((m) => m.id === 585);
+  S.datBuLong(S.doiXung(nx.members, m0, 'mot'), 0, [{ doc: 40, ngang: 0, d: 16 }]);
+  const p0 = m0.p1d || m0.p1; goCham(nx);
+  const u = m0.p2.map((v, i) => (v - m0.p1[i]) / m0.length), q0 = m0.p1d || m0.p1;
+  assert.ok(Math.abs(u.reduce((t, v, i) => t + v * (q0[i] - p0[i]), 0)) < 3e-3);          // đầu có bu lông sửa tay không bị cắt
+  assert.ok(js.members.every((m) => !m.tu_go));   // không sửa vào bản gốc
+  const a = { ...js, members: js.members.map((m) => ({ ...m })) }; goCham(a);
+  const L = kiemHet(a.members, a.sections, a.plates); assert.ok(L.length <= 25, `còn ${L.length} chỗ chạm`); assert.ok(L.every((x) => x.lun < 10));
+  const lop = lopBuLong(a.members, a.sections, a.plates, a.bolts), mat = new Set(a.members.filter((m) => m.rule === 'face').map((m) => m.id));
+  a.bolts.forEach((b, i) => { if (b.kind === 'member' && mat.has(b.id)) assert.ok(lop[i] >= 2, `bu lông thanh ${b.id}`); });
+  const lui = (m, k) => Math.hypot(...(k ? m.p2d || m.p2 : m.p1d || m.p1).map((v, i) => v - (k ? m.p2 : m.p1)[i]));
+  for (const m of a.members.filter((x) => x.rule === 'face')) for (const x of S.doiXung(a.members, m, 'xoay')) assert.ok(Math.abs(lui(m, 0) - lui(x.m, x.doi ? 1 : 0)) < 2e-3, `thanh ${m.id} - ${x.m.id}`);
+  const b = { ...a, members: a.members.map((m) => ({ ...m })) }; goCham(b);
+  assert.equal(b.plates.length, a.plates.length); assert.ok(kiemHet(b.members, b.sections, b.plates).length <= L.length);
 });

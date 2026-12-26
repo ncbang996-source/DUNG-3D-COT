@@ -164,7 +164,9 @@ function buildCutGeometry(m) {
     let poly = [[0, 0], [L, 0], [L, W], [0, W]];
     // mỗi đầu thanh tối đa 2 vát (cut1 + cut1b ở 2 cánh khác nhau)
     const pick = (a, b, f) => (a && a.flange === f ? a : (b && b.flange === f ? b : null));
-    const c1 = pick(m.cut1, m.cut1b, fl), c2 = pick(m.cut2, m.cut2b, fl);
+    // app tự gỡ chạm: đầu kia vẫn có thể là vát 45° (chamfer) -> coi như vát tam giác tương đương
+    const cm = s.b - s.t - s.r1, vat = (k) => m[`cut${k}`] || (m.tu_go && m[`chamfer${k}`] ? { flange: 'out', a: cm, b: cm } : undefined);
+    const c1 = pick(vat(1), m.cut1b, fl), c2 = pick(vat(2), m.cut2b, fl);
     // vát góc LƯNG (flange 'heel'): cánh liên kết cắt tam giác a x b ở góc lưng; cánh còn lại (gắn ở lưng) bị
     // đường cắt đi qua nên lùi đầu thanh b mm
     const h1 = pick(m.cut1, m.cut1b, 'heel'), h2 = pick(m.cut2, m.cut2b, 'heel');
@@ -994,7 +996,7 @@ function showScene(data, gopY) {
 }
 
 // Cập nhật sau khi sửa: chỉ dựng lại thanh có thay đổi, giữ góc nhìn và thanh đang chọn
-const GEO_KEYS = ['p1', 'p2', 'p1d', 'p2d', 'poff1', 'poff2', 'section', 'variant', 'g', 'offs', 'e1', 'e2', 'chamfer1', 'chamfer2', 'cut1', 'cut2'];
+const GEO_KEYS = ['p1', 'p2', 'p1d', 'p2d', 'poff1', 'poff2', 'section', 'variant', 'g', 'offs', 'e1', 'e2', 'chamfer1', 'chamfer2', 'cut1', 'cut2', 'bends'];
 const geoSig = (m) => JSON.stringify(GEO_KEYS.map((k) => (k === 'offs' && m.offs ? m.offs[m.variant] : m[k])));
 function updateScene(data) {
   const old = byId, had = memLabelGroup.children.length;

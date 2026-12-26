@@ -16,6 +16,7 @@ export const HTML_NHA = `
   <label class="filebtn">Chọn file DXF, PDF<input type="file" id="mIn" accept=".dxf,.pdf" multiple hidden></label>
   <p>DXF đường tim: <b id="mDxf"></b><br>PDF bảng tiết diện: <b id="mPdf"></b></p>
   <label>Tên cột <input id="mTen" maxlength="100"></label>
+  <label class="inl"><input type="checkbox" id="mGo" checked> Tự gỡ chạm tại nút (cắt ngắn, vát góc, thêm bản mã)</label>
   <div id="mMsg" class="muted" role="status"></div>
   <div class="row"><button id="mTao" class="chinh">Dựng cột</button><button data-dong>Hủy</button></div></dialog>
 <dialog id="dlgTen"><form method="dialog"><label>Tên cột <input id="tenMoi" maxlength="100" required></label>
