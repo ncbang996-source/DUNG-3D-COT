@@ -103,6 +103,10 @@ export function banMaDoiXung(members, ref, phamVi, plates = null) {
 }
 // va = {t_mm, hinh, bu, xoa, buoc}: gộp vào phần đã sửa; null: bỏ mọi sửa tay (về như tự tính)
 export function datBanMa(nx, ref, phamVi, va) {
+  if (va && va.t_mm && !ref.mot_phan) {            // bản mã bẻ góc là một tấm: đổi chiều dày thì đổi cả hai phần
+    const p = nx.plates.find((q) => q.be && q.nut === key(ref.node) && q.members.length === ref.members.length && q.members.every((i) => ref.members.includes(i))), kia = p && nx.plates.find((q) => q.be && q.nut === p.nut && q.be.phan !== p.be.phan);
+    if (kia) datBanMa(nx, { node: kia.node, n: kia.n, members: kia.members, mot_phan: true }, phamVi, { t_mm: va.t_mm });
+  }
   const ds = banMaDoiXung(nx.members, ref, phamVi, va && va.buoc ? null : nx.plates);
   let tay = [...(nx.bm_tay || [])];
   const by = new Map(nx.members.map((m) => [m.id, m]));
