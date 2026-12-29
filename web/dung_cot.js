@@ -3,7 +3,7 @@
 import './app.js';
 import { docPdf } from './dung/doc_pdf.js';
 import { dung, kiemCham, thanhMoi } from './dung/dung.js';
-import { goCham, kiemHet, lopBuLong } from './dung/go_cham.js';
+import { goCham, kiemHet, lopBuLong, canBuLong } from './dung/go_cham.js';
 import { banMa, bulongMau, hinhThanh } from './dung/ban_ma.js';
 import { HinhBanMa } from './dung/hinh_ban_ma.js';
 import { JIS } from './dung/tiet_dien.js';
@@ -58,7 +58,7 @@ $('summary').insertAdjacentHTML('afterend', `
   </div>
   <div class="row"><button id="sThem">Thêm thanh</button><select id="sThemSec" aria-label="Tiết diện thanh mới"></select></div>
   <h2>Kiểm tra chạm</h2>
-  <label><input type="checkbox" id="cNut"> Tính cả chỗ gặp nhau tại nút và thanh đâm bản mã</label>
+  <label><input type="checkbox" id="cNut"> Tính cả chỗ gặp nhau tại nút, bản mã và đầu bu lông</label>
   <div class="row"><button id="sCham">Kiểm tra</button><button id="sGo" title="Cắt ngắn đầu thanh, vát góc, thêm bản mã theo quy tắc. Bu lông và bản mã đã sửa tay được giữ nguyên.">Tự gỡ chạm tại nút</button></div>
   <div id="chamMsg" class="muted">Tìm các cặp thanh đâm vào nhau. Nên bấm Tự gỡ chạm tại nút trước, rồi sửa tay các chỗ còn lại.</div>
   <ol id="chamList"></ol>
@@ -309,11 +309,14 @@ $('sCham').addEventListener('click', async () => {
     D.bolts.forEach((b, i) => { const k = `${b.id}/${b.dau}`; if (b.kind === 'member' && lop[i] < 2 && !co.has(k)) { co.add(k); L.push({ a: b.id, ho: b.dau + 1, p: b.p }); } });
   }
   const nHo = L.length - nCham;
+  if (caNut) for (const c of canBuLong(D.members, D.sections, D.plates, D.bolts).sort((a, b) => b.lun - a.lun)) L.push({ ...c, can: true });
+  const nCan = L.length - nCham - nHo;
   $('chamMsg').textContent = nCham ? `${nCham} cặp chạm nhau${ngoai}. ` : `Không có cặp nào chạm nhau${ngoai}. `;
   if (nHo) $('chamMsg').textContent += `${nHo} đầu thanh có bu lông chưa bắt vào thép nào khác. `;
+  if (nCan) $('chamMsg').textContent += `${nCan} chỗ đầu bu lông / đai ốc bị cấn. `; else if (caNut) $('chamMsg').textContent += 'Đầu bu lông, đai ốc không cấn. ';
   if (L.length) $('chamMsg').textContent += 'Nhấn một dòng để tới chỗ đó.';
   const by = new Map(D.members.map((m) => [m.id, m]));
-  $('chamList').innerHTML = L.map((c, i) => `<li><button data-i="${i}">${c.a} (${by.get(c.a).section}) ${c.ho ? `: bu lông đầu ${c.ho} chưa bắt vào thép khác` : `– ${c.b ? `${c.b} (${by.get(c.b).section})` : c.bm2 !== undefined ? 'hai bản mã' : 'bản mã'}${c.lun ? `, lún ${c.lun} mm` : ''}`}, cao ${c.p[2].toFixed(2)} m</button></li>`).join('');
+  $('chamList').innerHTML = L.map((c, i) => `<li><button data-i="${i}">${c.a} (${by.get(c.a).section}) ${c.can ? `: ${c.i2 !== undefined ? `bu lông M${c.d} chạm bu lông thanh ${D.bolts[c.i2].id}, cách ${Math.round(c.cach)} mm` : `${c.phan} bu lông M${c.d} cấn ${c.b !== undefined ? `thanh ${c.b} (${by.get(c.b).section})` : D.plates[c.bm].kind === 'filler' ? 'tấm đệm' : 'bản mã'}`}, lún ${c.lun} mm` : c.ho ? `: bu lông đầu ${c.ho} chưa bắt vào thép khác` : `– ${c.b ? `${c.b} (${by.get(c.b).section})` : c.bm2 !== undefined ? 'hai bản mã' : 'bản mã'}${c.lun ? `, lún ${c.lun} mm` : ''}`}, cao ${c.p[2].toFixed(2)} m</button></li>`).join('');
   $('chamList').onclick = (e) => {
     const b = e.target.closest('button'); if (!b) return;
     const c = L[+b.dataset.i], p = new THREE.Vector3(...c.p);
@@ -328,7 +331,7 @@ $('sGo').addEventListener('click', async () => {
   try {
     let tk = null; const cu = D;
     sua('Tự gỡ chạm tại nút', (nx) => { tk = goCham(nx).tk; });
-    if (D !== cu) { $('cNut').checked = true; $('sCham').click(); msg(`Tự gỡ chạm: cắt ngắn ${tk.lui} đầu thanh, vát ${tk.vat}, bẻ cánh ${tk.be} chỗ. Bản mã đang có: ${D.plates.filter((p) => p.kind === 'gusset').length}. Đây là đề xuất, cần xem lại.`); }
+    if (D !== cu) { $('cNut').checked = true; $('sCham').click(); msg(`Tự gỡ chạm: cắt ngắn ${tk.lui} đầu thanh, vát ${tk.vat}, bẻ cánh ${tk.be} chỗ. Bản mã đang có: ${D.plates.filter((p) => p.kind === 'gusset').length}. Tấm đệm: ${D.plates.filter((p) => p.kind === 'filler').length}. Đây là đề xuất, cần xem lại.`); }
   } finally { $('sGo').disabled = false; }
 });
 

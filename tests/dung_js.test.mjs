@@ -6,7 +6,8 @@ import { docPdf } from '../web/dung/doc_pdf.js';
 import { dung } from '../web/dung/dung.js';
 import * as S from '../web/dung/sua.js';
 import { banMa, cachMep } from '../web/dung/ban_ma.js';
-import { goCham, kiemHet, lopBuLong } from '../web/dung/go_cham.js';
+import { goCham, kiemHet, lopBuLong, canBuLong } from '../web/dung/go_cham.js';
+import { demKhe } from '../web/dung/bu_long.js';
 
 const at = (p) => new URL('../' + p, import.meta.url), dxf = R(at('data/NC111-32.dxf'), 'latin1');
 const lines = await docPdf(R(at('data/TIET_DIEN_NC111-32.pdf'))), js = dung(dxf, lines, 'x'), py = JSON.parse(R(at('web/data/scene.json')));
@@ -90,6 +91,8 @@ test('tự gỡ chạm: gần hết chạm, 4 mặt giống nhau, chạy lại k
   const L = kiemHet(a.members, a.sections, a.plates); assert.ok(L.length <= 16, `còn ${L.length} chỗ chạm`); assert.ok(L.every((x) => x.lun < 5));
   const lop = lopBuLong(a.members, a.sections, a.plates, a.bolts), mat = new Set(a.members.filter((m) => m.rule === 'face' && !m.xa).map((m) => m.id));
   a.bolts.forEach((b, i) => { if (b.kind === 'member' && mat.has(b.id)) assert.ok(lop[i] >= 2, `bu lông thanh ${b.id}`); });
+  const can = canBuLong(a.members, a.sections, a.plates, a.bolts); assert.ok(can.length <= 16, `còn ${can.length} chỗ đầu bu lông cấn`);
+  assert.ok(a.bolts.every((x) => x.kep && x.kep[1] - x.kep[0] >= 3.5));
   const ho = [...new Set(a.bolts.filter((b, i) => b.kind === 'member' && lop[i] < 2).map((b) => `${b.id}/${b.dau}`))];      // vách / xà: chỉ còn tầng xà trên cùng chờ sửa tay
   const be = a.plates.filter((p) => p.be); assert.equal(be.length, 8);                    // 4 nút xà trên cùng: mỗi nút một bản mã bẻ góc = 2 phần cùng chiều dày, cùng đường bẻ
   for (const x of be.filter((p) => p.be.phan === 'xa')) { const c = be.find((p) => p.nut === x.nut && p.be.phan === 'cot'); assert.equal(c.t_mm, x.t_mm); assert.ok(Math.abs(x.be.goc_deg - 21.8) < 0.1);
@@ -103,4 +106,16 @@ test('tự gỡ chạm: gần hết chạm, 4 mặt giống nhau, chạy lại k
   for (const m of a.members.filter((x) => x.rule === 'face')) for (const x of S.doiXung(a.members, m, 'xoay')) assert.ok(Math.abs(lui(m, 0) - lui(x.m, x.doi ? 1 : 0)) < 2e-3, `thanh ${m.id} - ${x.m.id}`);
   const b = { ...a, members: a.members.map((m) => ({ ...m })) }; goCham(b);
   assert.deepEqual(b.members, a.members); assert.deepEqual(b.plates, a.plates); assert.ok(kiemHet(b.members, b.sections, b.plates).length <= L.length);
+});
+
+test('kiểm đầu bu lông: cấn thanh, cấn bu lông khác, khe có tấm đệm', () => {
+  const lib = js.sections, m = (id, p1, p2) => ({ id, section: 'L60X5', rule: 'face', variant: 'in+', p1, p2, length: 2, g: [30, 0], e1: [0, 0, 1], e2: [0, 1, 0], frames: { 'in+': [[0, 0, 1], [0, 1, 0]] }, chamfer1: false, chamfer2: false });
+  const a = m(1, [0, 0, 0], [2, 0, 0]), bu = (x, z = 0, y = 0) => ({ id: 1, p: [x, y, z], axis: [0, 1, 0], nut: [0, 1, 0], d_mm: 16, kind: 'member', dau: 0 });
+  const dem = (M, B, P = []) => canBuLong(M, lib, P, B);
+  assert.equal(dem([a], [bu(1)]).length, 0);
+  assert.ok(dem([a], [bu(1, -0.018)]).some((c) => c.b === 1));                              // quá sát lưng: cấn cánh còn lại của chính nó
+  assert.equal(dem([a], [bu(1), bu(1.05)]).length, 0); assert.equal(dem([a], [bu(1), bu(1.025)]).filter((c) => c.i2 !== undefined).length, 1);
+  const p = { kind: 'gusset', node: [1, 0, 0], members: [1], t_mm: 6, origin: [1, -0.012, 0], a1: [1, 0, 0], a2: [0, 0, 1], thick_dir: [0, 1, 0], poly: [[-0.1, -0.1], [0.1, -0.1], [0.1, 0.02], [-0.1, 0.02]] };
+  assert.ok(dem([a], [bu(1)], [p]).some((c) => c.bm === 0));                                // bản mã hở 6 mm: đầu bu lông nằm trong khe
+  const F = demKhe([a], lib, [p], [bu(1)]); assert.equal(F.length, 1); assert.equal(F[0].t_mm, 6); assert.equal(dem([a], [bu(1)], [p, ...F]).length, 0);
 });

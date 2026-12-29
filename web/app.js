@@ -365,6 +365,13 @@ function buildBolts() {
       M.compose(c.clone().addScaledVector(nd, grip + 0.4 * d), q, new THREE.Vector3(1.8 * d, 0.8 * d, 1.8 * d)); nuts.setMatrixAt(i, M);
       return;
     }
+    if (b.kep) {                                   // phần mềm dựng cột: mặt tựa đầu / đai ốc đo theo các lớp thép thật
+      const a = b.kep[0] / 1000, e = b.kep[1] / 1000, L = e - a + 0.8 * d + 0.008;
+      M.compose(c.clone().addScaledVector(nd, a + L / 2), q, new THREE.Vector3(d, L, d)); shafts.setMatrixAt(i, M);
+      M.compose(c.clone().addScaledVector(nd, a - 0.35 * d), q, new THREE.Vector3(1.7 * d, 0.7 * d, 1.7 * d)); heads.setMatrixAt(i, M);
+      M.compose(c.clone().addScaledVector(nd, e + 0.4 * d), q, new THREE.Vector3(1.8 * d, 0.8 * d, 1.8 * d)); nuts.setMatrixAt(i, M);
+      return;
+    }
     const grip = b.t_mm / 1000 + (b.centered ? 0 : b.t_mm / 1000);   // chiều dày kẹp ước lượng (mô hình cũ)
     const len = grip + 1.6 * d;
     M.compose(c.clone().addScaledVector(nd, 0.2 * d), q, new THREE.Vector3(d, len, d)); shafts.setMatrixAt(i, M);

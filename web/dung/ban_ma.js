@@ -1,4 +1,5 @@
 // Bu lông + bản mã + tấm đệm đề xuất theo quy tắc (chuyển từ src/plates.py, xem chú thích đầy đủ ở đó).
+import { demKhe, ghiKep } from './bu_long.js';
 import { add, sub, mul, neg, dot, cross, len, unit, key, axis, round, roundV } from './vec.js';
 import { isLeg } from './huong_canh.js';
 
@@ -286,5 +287,6 @@ export function banMa(members, lib, tay = [], opt = {}) {
       if (s) m[`poff${k + 1}`] = roundV(s, 6); else delete m[`poff${k + 1}`];
     });
   }
+  if (opt.dem !== false) { if (opt.sat) plates.push(...demKhe(members, lib, plates, bolts)); ghiKep(members, lib, plates, bolts); }
   return { plates, bolts, warnings };
 }

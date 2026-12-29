@@ -49,10 +49,13 @@ Người dùng là kỹ sư kết cấu, soát mô hình 3D theo bản vẽ ch�
   Nút vách (`go_cham.js`): `xaMat` nhận mặt bên / mặt nghiêng của xà, `tuaCanh` đặt đầu thanh vách 1 bu lông tựa thẳng lên cánh thanh đỡ
   (quy tắc 55 mm + 5 mm/lần, tim bu lông dời <= 4 mm khỏi đường đinh), `beCanh` bẻ cánh đỡ, `deu4` giữ 4 mặt giống nhau.
   Bấm gỡ lại nhiều lần ra cùng kết quả: `m.go_truoc` (phần đã đổi) + `m.go_sau` (dấu kiểm); thanh sửa tay sau khi gỡ không bị trả lại.
-  `lopBuLong` chỉ đếm lớp thép cách nhau <= 3 mm. Chưa kiểm đầu / đai ốc bu lông cấn thép.
+  `lopBuLong` chỉ đếm lớp thép cách nhau <= 3 mm (không kể tấm đệm).
+  Đầu bu lông (`web/dung/bu_long.js`): `canBuLong` kiểm đầu / đai ốc / đuôi ren cấn thép và bu lông khác (r 0,9d, đầu 0,7d+3, đai ốc 0,8d+3, như N122);
+  `demKhe` tự chèn tấm đệm khi khe bản mã - thép 1,5..12 mm; `ghiKep` ghi `b.kep = [đầu, đai ốc]` mm để app vẽ đúng chiều dày kẹp.
+  Tự tránh khi gỡ: `tranhBu` lùi đầu thanh <= 120 mm (bu lông đi theo), `buChu` / `tuaCanh` thử chỗ thoáng trước.
   Mặt bên xà xiên so với mặt cột -> bản mã bẻ góc (người dùng chốt, kiểu 117 của N122): `matCot` trong `ban_ma.js`, dựng thành 2 bản mã
   `be: { goc_deg, phan: 'cot' | 'xa' }` cùng nút, đường bẻ tại góc lưng thanh cánh, đường bao vẽ chung trên hình trải phẳng rồi gập.
-  NC111-32: 849 -> 14 chỗ chạm (lún <= 4 mm), còn 4 đầu thanh giằng trong xà trên cùng có bu lông 1 lớp (1175, 1221, 1207 hai đầu).
+  NC111-32: 849 -> 15 chỗ chạm (lún <= 4 mm), đầu bu lông cấn 225 -> 15, còn 4 đầu thanh giằng trong xà trên cùng có bu lông 1 lớp (1175, 1221, 1207 hai đầu).
   Mã JS chuyển từ `src/*.py`; đổi quy tắc hướng cánh / bản mã phải sửa CẢ HAI bên.
   Đóng gói: `cd app && npm install && npm run dong-goi` (cần `makensis`, ~3 phút) -> `app/ban_cai/DungCot3D-Cai-<bản>.exe` (~104 MB,
   không commit vì quá giới hạn 100 MB của GitHub); ra bản mới thì tăng `version` trong `app/package.json`.
