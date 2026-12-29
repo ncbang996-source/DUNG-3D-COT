@@ -99,14 +99,19 @@ test('tự gỡ chạm: gần hết chạm, 4 mặt giống nhau, chạy lại k
   }
   assert.ok(a.bolts.every((x) => x.kep && x.kep[1] - x.kep[0] >= 3.5));
   const ho = [...new Set(a.bolts.filter((b, i) => b.kind === 'member' && lop[i] < 2).map((b) => `${b.id}/${b.dau}`))];      // vách / xà: chỉ còn tầng xà trên cùng chờ sửa tay
-  const be = a.plates.filter((p) => p.be); assert.equal(be.length, 8);                    // 4 nút xà trên cùng: mỗi nút một bản mã bẻ góc = 2 phần cùng chiều dày, cùng đường bẻ
+  const be = a.plates.filter((p) => p.be && /^(cot|xa)$/.test(p.be.phan)); assert.equal(be.length, 8);                    // 4 nút xà trên cùng: mỗi nút một bản mã bẻ góc = 2 phần cùng chiều dày, cùng đường bẻ
   for (const x of be.filter((p) => p.be.phan === 'xa')) { const c = be.find((p) => p.nut === x.nut && p.be.phan === 'cot'); assert.equal(c.t_mm, x.t_mm); assert.ok(Math.abs(x.be.goc_deg - 21.8) < 0.1);
     const xx = (p) => p.poly.map((q) => p.origin.map((v, i) => v + q[0] * p.a1[i] + q[1] * p.a2[i])), goc = (p) => { const V = xx(p); return V.flatMap((v, i) => { const w = V[(i + 1) % V.length], t = (-1.05 - v[0]) / (w[0] - v[0]); return t >= 0 && t < 1 ? [v[2] + t * (w[2] - v[2])] : []; }); };      // đường bao cắt đường bẻ (x = -1,05)
     const u = goc(c), v = goc(x); assert.ok(u.length === 2 && v.length === 2, 'hai phần phải gặp nhau ở góc lưng thanh cánh'); assert.ok(Math.abs(Math.min(...u) - Math.min(...v)) < 5e-4 && Math.abs(Math.max(...u) - Math.max(...v)) < 5e-4);
     const y = { ...a, members: a.members.map((m) => ({ ...m })), bm_tay: [...(a.bm_tay || [])] }; S.datBanMa(y, x, 'mot', { t_mm: 10 }); S.datBanMa(y, c, 'mot', { t_mm: 8 });
     const R = banMa(y.members, y.sections, y.bm_tay, { sat: true }).plates.filter((p) => p.be && p.nut === x.nut); assert.deepEqual(R.map((p) => p.t_mm), [8, 8]);      // đổi chiều dày một phần thì cả tấm đổi
   }
-  assert.ok(ho.length <= 4, `đầu thanh hở: ${ho}`); assert.ok(ho.every((q) => a.members.find((m) => m.id === +q.split('/')[0]).p1[2] > 50), ho.join());
+  assert.equal(ho.length, 0, `đầu thanh hở: ${ho}`);
+  // thanh chéo trong tiết diện xà: mỗi đầu một bản mã bẻ góc nối vào thanh đứng; sửa chiều dày rồi gỡ lại vẫn giữ
+  const c7 = a.plates.filter((p) => p.be && p.members.includes(1207)); assert.deepEqual(c7.map((p) => p.be.phan).sort(), ['do', 'do', 'thanh', 'thanh']);
+  { const y = structuredClone(a); S.datBanMa(y, c7[0], 'mot', { t_mm: 8 }); const T = (P) => P.filter((p) => p.nut === c7[0].nut && p.be && p.members.includes(1207)).map((p) => p.t_mm);
+    assert.deepEqual(T(banMa(y.members, y.sections, y.bm_tay, { sat: true }).plates), [8, 8]); goCham(y); assert.deepEqual(T(y.plates), [8, 8]);
+    const l = lopBuLong(y.members, y.sections, y.plates, y.bolts); assert.ok(y.bolts.every((b, i) => b.id !== 1207 || l[i] > 1)); }
   const lui = (m, k) => Math.hypot(...(k ? m.p2d || m.p2 : m.p1d || m.p1).map((v, i) => v - (k ? m.p2 : m.p1)[i]));
   for (const m of a.members.filter((x) => x.rule === 'face')) for (const x of S.doiXung(a.members, m, 'xoay')) assert.ok(Math.abs(lui(m, 0) - lui(x.m, x.doi ? 1 : 0)) < 2e-3, `thanh ${m.id} - ${x.m.id}`);
   const b = { ...a, members: a.members.map((m) => ({ ...m })) }; goCham(b);

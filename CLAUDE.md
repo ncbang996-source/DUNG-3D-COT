@@ -57,7 +57,9 @@ Người dùng là kỹ sư kết cấu, soát mô hình 3D theo bản vẽ ch�
   (đầu xà: thanh ngang dưới, thanh chéo trên) kẹp chung một bản mã (`haiPhia` trong `ban_ma.js`).
   Mặt bên xà xiên so với mặt cột -> bản mã bẻ góc (người dùng chốt, kiểu 117 của N122): `matCot` trong `ban_ma.js`, dựng thành 2 bản mã
   `be: { goc_deg, phan: 'cot' | 'xa' }` cùng nút, đường bẻ tại góc lưng thanh cánh, đường bao vẽ chung trên hình trải phẳng rồi gập.
-  NC111-32: 849 -> 15 chỗ chạm (lún <= 4 mm), đầu bu lông cấn 225 -> 4 (1,3 mm, vách cao 28,8 m), còn 4 đầu thanh giằng trong xà trên cùng có bu lông 1 lớp (1175, 1221, 1207 hai đầu).
+  Thanh chéo trong tiết diện xà (1207): `cheoXa` xoay cánh song song tiết diện, nối vào thanh đứng bằng bản mã bẻ góc `be2` trong mục `bm_tay`
+  (`tamBe` / `beVach` trong `ban_ma.js`, 2 phần `be.phan` = 'thanh' | 'do'), thanh đánh dấu `m.cheo`. Đây là đề xuất, chưa được người dùng chốt.
+  NC111-32: 849 -> 15 chỗ chạm (lún <= 4 mm), đầu bu lông cấn 225 -> 4 (1,3 mm, vách cao 28,8 m), không còn đầu thanh nào có bu lông 1 lớp.
   Mã JS chuyển từ `src/*.py`; đổi quy tắc hướng cánh / bản mã phải sửa CẢ HAI bên.
   Đóng gói: `cd app && npm install && npm run dong-goi` (cần `makensis`, ~3 phút) -> `app/ban_cai/DungCot3D-Cai-<bản>.exe` (~104 MB,
   không commit vì quá giới hạn 100 MB của GitHub); ra bản mới thì tăng `version` trong `app/package.json`.
