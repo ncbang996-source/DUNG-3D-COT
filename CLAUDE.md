@@ -46,7 +46,12 @@ Người dùng là kỹ sư kết cấu, soát mô hình 3D theo bản vẽ ch�
   Tự gỡ chạm: `web/dung/go_cham.js` (`goCham` sửa tại chỗ trên bản sao; `kiemHet` mọi cặp chạm + độ lún; `lopBuLong` số lớp thép bu lông xuyên),
   kiểm chạm chính xác theo khối lồi ở `khoi_loi.js`. Cột đã gỡ có `data.go_cham = true` -> `banMa(..., { sat: true })` (mỗi mặt cột 1 bản mã).
   Phần app tự thêm đánh dấu `tu: true` (bm_tay, cut, bends), thanh bị sửa `tu_go`, chuỗi bị ngắt `ngat`; phần sửa tay không bị động vào.
-  Chưa kiểm đầu / đai ốc bu lông cấn thép. NC111-32: 925 -> 21 chỗ chạm, 91 đầu thanh vách còn bu lông 1 lớp (nút vách phải làm tay).
+  Nút vách (`go_cham.js`): `xaMat` nhận mặt bên / mặt nghiêng của xà, `tuaCanh` đặt đầu thanh vách 1 bu lông tựa thẳng lên cánh thanh đỡ
+  (quy tắc 55 mm + 5 mm/lần, tim bu lông dời <= 4 mm khỏi đường đinh), `beCanh` bẻ cánh đỡ, `deu4` giữ 4 mặt giống nhau.
+  Bấm gỡ lại nhiều lần ra cùng kết quả: `m.go_truoc` (phần đã đổi) + `m.go_sau` (dấu kiểm); thanh sửa tay sau khi gỡ không bị trả lại.
+  `lopBuLong` chỉ đếm lớp thép cách nhau <= 3 mm. Chưa kiểm đầu / đai ốc bu lông cấn thép.
+  NC111-32: 849 -> 14 chỗ chạm (lún <= 4 mm), còn 10 đầu thanh bu lông 1 lớp, đều ở xà trên cùng (mặt bên xà xiên ~22 độ so với mặt cột,
+  cần bản mã bẻ góc - đang chờ người dùng chốt).
   Mã JS chuyển từ `src/*.py`; đổi quy tắc hướng cánh / bản mã phải sửa CẢ HAI bên.
   Đóng gói: `cd app && npm install && npm run dong-goi` (cần `makensis`, ~3 phút) -> `app/ban_cai/DungCot3D-Cai-<bản>.exe` (~104 MB,
   không commit vì quá giới hạn 100 MB của GitHub); ra bản mới thì tăng `version` trong `app/package.json`.

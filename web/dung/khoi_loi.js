@@ -4,13 +4,14 @@ import { add, sub, mul, dot, cross, len, unit } from './vec.js';
 import { hinhThanh } from './ban_ma.js';
 
 // P: đa giác lồi 3D (m), d: vectơ chiều dày
+function phapTuyen(P, d) { const a = P[0]; let best = d, m = 0; for (let i = 1; i + 1 < P.length; i++) { const c = cross(sub(P[i], a), sub(P[i + 1], a)), l = len(c); if (l > m) { m = l; best = c; } } return m > 1e-9 ? unit(best) : unit(d); }
 export function langTru(P, d) {
-  const V = [...P, ...P.map((p) => add(p, d))], n = P.length, E = [], N = [unit(d)];
+  const V = [...P, ...P.map((p) => add(p, d))], n = P.length, E = [], N = [phapTuyen(P, d)], dd = unit(d);      // d có thể hơi lệch pháp tuyến khi đầu thanh được ép sát
   for (let i = 0; i < n; i++) {
     const e = sub(P[(i + 1) % n], P[i]); if (len(e) < 1e-7) continue;
-    const u = unit(e); E.push(u); N.push(unit(cross(u, N[0])));
+    const u = unit(e); E.push(u); N.push(unit(cross(u, dd)));
   }
-  E.push(N[0]);
+  E.push(dd);
   const lo = [0, 1, 2].map((k) => Math.min(...V.map((v) => v[k]))), hi = [0, 1, 2].map((k) => Math.max(...V.map((v) => v[k])));
   return { V, E, N, lo, hi };
 }
