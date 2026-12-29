@@ -91,7 +91,12 @@ test('tự gỡ chạm: gần hết chạm, 4 mặt giống nhau, chạy lại k
   const L = kiemHet(a.members, a.sections, a.plates); assert.ok(L.length <= 16, `còn ${L.length} chỗ chạm`); assert.ok(L.every((x) => x.lun < 5));
   const lop = lopBuLong(a.members, a.sections, a.plates, a.bolts), mat = new Set(a.members.filter((m) => m.rule === 'face' && !m.xa).map((m) => m.id));
   a.bolts.forEach((b, i) => { if (b.kind === 'member' && mat.has(b.id)) assert.ok(lop[i] >= 2, `bu lông thanh ${b.id}`); });
-  const can = canBuLong(a.members, a.sections, a.plates, a.bolts); assert.ok(can.length <= 16, `còn ${can.length} chỗ đầu bu lông cấn`);
+  const can = canBuLong(a.members, a.sections, a.plates, a.bolts); assert.ok(can.length <= 4 && can.every((c) => c.lun < 2), `còn ${can.length} chỗ đầu bu lông cấn`);
+  // đầu xà: thanh ngang (dưới) và thanh chéo (trên) kẹp chung một bản mã
+  for (const [z, ngang, cheo] of [[39.5, 909, 922], [43.5, 1004, 1017], [47.5, 1099, 1112]]) {
+    const P = a.plates.filter((p) => p.kind === 'gusset' && !p.mat_cot && Math.hypot(p.node[0] + 3.5, p.node[1] - 1, p.node[2] - z) < 0.01);
+    assert.equal(P.length, 1); assert.deepEqual(P[0].members, [ngang, cheo]);
+  }
   assert.ok(a.bolts.every((x) => x.kep && x.kep[1] - x.kep[0] >= 3.5));
   const ho = [...new Set(a.bolts.filter((b, i) => b.kind === 'member' && lop[i] < 2).map((b) => `${b.id}/${b.dau}`))];      // vách / xà: chỉ còn tầng xà trên cùng chờ sửa tay
   const be = a.plates.filter((p) => p.be); assert.equal(be.length, 8);                    // 4 nút xà trên cùng: mỗi nút một bản mã bẻ góc = 2 phần cùng chiều dày, cùng đường bẻ

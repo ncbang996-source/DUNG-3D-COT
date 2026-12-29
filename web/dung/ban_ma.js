@@ -44,10 +44,10 @@ function huongDaiOc(ax, at) {
 }
 
 // Bu lông mặc định của một đầu thanh theo quy tắc: [{doc, ngang, d}] mm; doc = từ đầu thanh vào, ngang = từ đường đinh ra mép cánh
-export function bulongMau(m) {
+export function bulongMau(m, k) {
   if (!m.bolt || !m.bolt.count) return [];
   const d = m.bolt.d_mm;
-  return Array.from({ length: m.bolt.count }, (_, i) => ({ doc: kcDau(m.type, d) + i * kcBu(d), ngang: 0, d }));
+  return Array.from({ length: m.bolt.count }, (_, i) => ({ doc: kcDau(m.type, d) + luiBl(m, k) + i * kcBu(d), ngang: 0, d }));
 }
 // Bản mã sửa tay ứng với một nhóm thanh tại nút: cùng nút, cùng mặt phẳng, chung nhiều thanh nhất
 export function timTay(tay, nut, n, ids) {
@@ -74,6 +74,10 @@ function soatTay(m, k, L, s, warnings) {        // khoảng cách bu lông ngư�
 // Tính lại toàn bộ bu lông, bản mã theo trạng thái thanh hiện tại. Ghi poff1/poff2, chamfer1/2 vào thanh.
 // m.bl_tay[k]: bu lông người dùng đặt ở đầu k; tay: bản mã sửa tay [{nut, n, thanh, t_mm?, hinh?, bu?, xoa?}],
 // hinh / bu[].v là vectơ 3D (m) tính từ nút nên không phụ thuộc hệ trục bản mã.
+// mm bu lông dời vào thêm so với khoảng cách đầu thanh tối thiểu (app dời khi gỡ chạm, đầu thanh đứng yên)
+export const luiBl = (m, k) => (m.bl_lui && m.bl_lui[k]) || 0;
+// Hai đầu thanh quay lưng vào nhau, khe giữa hai mặt lưng -1..12 mm
+export const haiPhia = (a, b) => { const k = dot(sub(b.P, a.P), neg(a.n)); return dot(a.n, b.n) < -0.999 && k > -1e-3 && k < 0.012; };
 // opt.sat: mô hình đã tự gỡ chạm - gộp các thanh lệch độ sâu vài mm vào một bản mã và ép sát vào nó, bu lông trùng chỗ tính một con.
 export function banMa(members, lib, tay = [], opt = {}) {
   const warnings = [], byId = new Map(members.map((m) => [m.id, m])), legs = members.filter(isLeg);
@@ -100,7 +104,7 @@ export function banMa(members, lib, tay = [], opt = {}) {
         return;
       }
       if (!n || crossN.has(nk) || thr.get(`${m.id}/${k}`) === 'same') return;
-      ends.push({ id: m.id, end: k, nk, node: p, P, n: e2, dmm, count: n, t: s.t, rule: m.rule, bolts: Array.from({ length: n }, (_, i) => add(P, mul(dv, e0 + i * pt))) });
+      ends.push({ id: m.id, end: k, nk, node: p, P, n: e2, dmm, count: n, t: s.t, rule: m.rule, bolts: Array.from({ length: n }, (_, i) => add(P, mul(dv, e0 + luiBl(m, k) / 1000 + i * pt))) });
     });
   }
   // nút thanh cánh: đầu thanh vách ở trong thân hay ngoài thân (xà) - không dùng chung bản mã vì mặt cột chắn giữa
@@ -114,6 +118,11 @@ export function banMa(members, lib, tay = [], opt = {}) {
       const g = groups.find(([h]) => (!opt.sat || !legNodes.has(nk) || phiaThan(h) === phiaThan(e)) && Math.abs(Math.abs(dot(h.n, e.n)) - 1) < 1e-3 && Math.abs(dot(sub(e.P, h.P), h.n)) < (opt.sat ? 6e-3 : 1.5e-3) && (!opt.sat || dot(h.n, e.n) > 0));
       g ? g.push(e) : groups.push([e]);
     }
+    // hai lớp thanh vách quay lưng vào nhau, cách nhau cỡ chiều dày bản mã (đầu xà: thanh ngang dưới, thanh chéo trên): chung MỘT bản mã kẹp giữa
+    if (opt.sat) for (let i = 0; i < groups.length; i++) for (let j = groups.length - 1; j > i; j--) {
+      const [a, b] = [groups[i], groups[j]];
+      if (haiPhia(a[0], b[0]) && (!legNodes.has(nk) || phiaThan(a[0]) === phiaThan(b[0])) && !tay.some((t) => t.nut === nk && !t.tu && a.some((e) => t.thanh.includes(e.id)) !== b.some((e) => t.thanh.includes(e.id)))) { a.push(...b); groups.splice(j, 1); }
+    }
     const gan = new Map();                       // mỗi bản mã sửa tay chỉ ứng với MỘT nhóm: nhóm chung nhiều thanh nhất
     for (const t of tay) if (t.nut === nk) {
       let best = null, bn = 0;
@@ -125,11 +134,12 @@ export function banMa(members, lib, tay = [], opt = {}) {
       const o = gan.get(g);
       if (o ? o.xoa : !(many || (onLeg && g.length >= 2))) continue;
       const nref = g[0].n, tmin = Math.min(...g.map((e) => e.t)), tp = (o && o.t_mm) || (SERIES.find((t) => t >= tmin - 1e-9) ?? Math.ceil(tmin / 2) * 2);
-      if (g.some((e) => dot(e.n, nref) < 0)) warnings.push(`Nút (${g[0].node.join('; ')}): bản mã có thanh ở cả hai phía, cần xem lại`);
+      if (!opt.sat && g.some((e) => dot(e.n, nref) < 0)) warnings.push(`Nút (${g[0].node.join('; ')}): bản mã có thanh ở cả hai phía, cần xem lại`);
       const origin = g[0].P, [a1, a2] = trucMat(nref), pts = g.flatMap((e) => e.bolts), dmax = Math.max(...g.map((e) => e.dmm));
       const lo = g.flatMap((e) => e.bolts.map((p, i) => ({ p, d: e.ds ? e.ds[i] : e.dmm, id: e.id }))), bu = [];
       let nLeg = 0;
-      const dich = () => { for (const e of g) shift.set(`${e.id}/${e.end}`, mul(nref, tp / 1000 + (opt.sat ? dot(sub(origin, e.P), nref) : 0))); };
+      const dich = () => { for (const e of g) if (!opt.sat || dot(e.n, nref) > 0) shift.set(`${e.id}/${e.end}`, mul(nref, tp / 1000 + (opt.sat ? dot(sub(origin, e.P), nref) : 0))); };
+      for (const e of g) if (opt.sat && dot(e.n, nref) < 0) shift.set(`${e.id}/${e.end}`, mul(nref, dot(sub(origin, e.P), nref) - (o && o.kep ? 0 : tp / 1000)));      // lớp phía bên kia ép sát mặt kia của bản mã
       if (!onLeg && o && o.kep) dich();            // bản mã kẹp giữa thanh đỡ và các đầu thanh
       if (!onLeg && o && o.bu) o.bu.forEach((b, i) => {   // bu lông bắt vào thanh chạy qua / thanh đỡ
         const h = byId.get(b.id); if (!h) return;

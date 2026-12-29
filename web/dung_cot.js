@@ -177,7 +177,7 @@ const hang = (L, x, y, chon) => L.map((b, i) => `<tr data-i="${i}"${i === chon ?
 // bu lông thực có ở đầu thanh: phần đặt tay, hoặc theo quy tắc nếu đầu đó có bắt bu lông
 function dsBu(m, k) {
   if (m.bl_tay && m.bl_tay[k]) return m.bl_tay[k];
-  return D.bolts.some((b) => b.kind === 'member' && b.id === m.id && b.dau === k) ? bulongMau(m) : [];
+  return D.bolts.some((b) => b.kind === 'member' && b.id === m.id && b.dau === k) ? bulongMau(m, k) : [];
 }
 function veBang() { const m = chon(); if (m && m.rule !== 'leg') $('bBang').innerHTML = hang(dsBu(m, +$('bDau').value), 'doc', 'ngang', buChon); }
 $('bDau').addEventListener('change', () => { buChon = -1; veBang(); });
