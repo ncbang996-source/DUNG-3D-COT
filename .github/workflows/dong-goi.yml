@@ -1,0 +1,55 @@
+# Đóng gói bộ cài Windows "Dựng cột 3D". Chạy khi đổi phiên bản trong app/package.json (nhánh main) hoặc bấm "Run workflow".
+# Tải: tab Actions -> lần chạy mới nhất -> mục Artifacts.
+name: Đóng gói bộ cài Windows
+on:
+  push:
+    branches: [main]
+    paths: ['app/package.json', '.github/workflows/dong-goi.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  dong-goi:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Cài thư viện
+        run: |
+          npm ci
+          cd app && npm ci
+      - name: Cài NSIS
+        run: |
+          [ -f "/c/Program Files (x86)/NSIS/makensis.exe" ] || choco install nsis -y --no-progress
+          echo 'C:\Program Files (x86)\NSIS' >> "$GITHUB_PATH"
+      - name: Đóng gói
+        working-directory: app
+        run: |
+          npm run dong-goi --script-shell bash
+          ls -l ban_cai/*.exe
+      - name: Cài thử trên Windows
+        shell: pwsh
+        run: |
+          $f = Get-ChildItem app/ban_cai/DungCot3D-Cai-*.exe | Select-Object -First 1
+          $p = Start-Process $f.FullName -ArgumentList '/S' -PassThru
+          if (-not $p.WaitForExit(300000)) { throw 'Bộ cài chạy quá 5 phút' }
+          if ($p.ExitCode -ne 0) { throw "Bộ cài báo lỗi $($p.ExitCode)" }
+          $e = "$env:LOCALAPPDATA\Programs\Dung Cot 3D\Dung Cot 3D.exe"
+          if (-not (Test-Path $e)) { throw 'Cài xong không thấy phần mềm' }
+          $q = Start-Process $e -PassThru
+          Start-Sleep 20
+          if ($q.HasExited) { throw "Phần mềm tự tắt, mã $($q.ExitCode)" }
+          Stop-Process -Id $q.Id -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DungCot3D-bo-cai
+          path: app/ban_cai/DungCot3D-Cai-*.exe
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 90

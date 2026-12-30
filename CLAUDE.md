@@ -63,6 +63,8 @@ Người dùng là kỹ sư kết cấu, soát mô hình 3D theo bản vẽ ch�
   Mã JS chuyển từ `src/*.py`; đổi quy tắc hướng cánh / bản mã phải sửa CẢ HAI bên.
   Đóng gói: `cd app && npm install && npm run dong-goi` (cần `makensis`, ~3 phút) -> `app/ban_cai/DungCot3D-Cai-<bản>.exe` (~104 MB,
   không commit vì quá giới hạn 100 MB của GitHub); ra bản mới thì tăng `version` trong `app/package.json`.
+  App Claude chặn tải `.exe` và phiên cloud không được tạo Releases: người dùng tải bộ cài ở GitHub Actions (`.github/workflows/dong-goi.yml`,
+  tự chạy khi `app/package.json` đổi trên `main`; đóng gói + cài thử trên Windows, tải ở mục Artifacts).
   Kiểm: `node --test tests/*.test.mjs`; `node tools/build_standalone.mjs --dung && xvfb-run -a node tests/e2e/dung_cot.mjs [thư mục ảnh]`.
 
 ## Lệnh
