@@ -43,6 +43,26 @@ function huongDaiOc(ax, at) {
   return a[2] < 0 ? a : neg(a);
 }
 
+// ---- bản mã trên CÁNH CÒN LẠI của thanh (vd nằm ngang trên cánh ngang của hai thanh biên xà), mục bm_tay có canh2: true
+// Mặt ngoài của cánh còn lại ở đầu k: P = góc lưng tại đầu thanh, dv vào trong thanh, w từ lưng ra mép, n pháp tuyến ra ngoài (phía đặt bản mã)
+export function matCanh2(m, k, lib, off = m[`poff${k + 1}`]) {
+  const h = hinhThanh(m), s = lib[m.section];
+  return { P: add(add(k ? h.P2 : h.P1, off || [0, 0, 0]), mul(h.e1, -s.b / 2000)), dv: k ? neg(h.u) : h.u, w: h.e2, n: neg(h.e1), b: s.b, L: len(sub(h.P2, h.P1)) * 1000 };
+}
+// (doc từ đầu thanh, ngang từ giữa cánh ra mép) mm <-> điểm 3D
+export const diemCanh2 = (f, doc, ngang = 0) => add(f.P, add(mul(f.dv, doc / 1000), mul(f.w, (f.b / 2 + ngang) / 1000)));
+export const toaCanh2 = (f, p) => { const v = sub(p, f.P); return { doc: dot(v, f.dv) * 1000, ngang: dot(v, f.w) * 1000 - f.b / 2 }; };
+// khoảng cách (mm) từ bu lông tới mép cánh còn lại, kể cả góc vát
+export function mepCanh2(m, k, lib, doc, ngang) {
+  const s = lib[m.section], c = m[`cut${k + 1}`] ? (m[`cut${k + 1}`].flange === 'out' ? m[`cut${k + 1}`] : null) : m[`chamfer${k + 1}`] ? { a: s.b - s.t - s.r1, b: s.b - s.t - s.r1 } : null, L = 5000;
+  return cachMep([doc, s.b / 2 + ngang], c ? [[0, 0], [L, 0], [L, s.b], [c.b, s.b], [0, s.b - c.a]] : [[0, 0], [L, 0], [L, s.b], [0, s.b]]);
+}
+// Các đầu thanh tại nút của đầu (m, k) có cánh còn lại nằm cùng một mặt phẳng với nó
+export function cungMat2(members, lib, m, k) {
+  const nk = key(k ? m.p2 : m.p1), f = matCanh2(m, k, lib);
+  return members.flatMap((o) => (isLeg(o) ? [] : [0, 1].filter((i) => key(i ? o.p2 : o.p1) === nk).map((i) => ({ m: o, k: i })))).filter((o) => { if (o.m === m) return o.k === k; const g = matCanh2(o.m, o.k, lib); return dot(g.n, f.n) > 0.999 && Math.abs(dot(sub(g.P, f.P), f.n)) < 1.5e-3; });
+}
+
 // Bu lông mặc định của một đầu thanh theo quy tắc: [{doc, ngang, d}] mm; doc = từ đầu thanh vào, ngang = từ đường đinh ra mép cánh
 export function bulongMau(m, k) {
   if (!m.bolt || !m.bolt.count) return [];
@@ -89,6 +109,7 @@ export function tamBe({ goc, truc, nA, nB, tp, PA, PB, d }) {
 }
 // opt.sat: mô hình đã tự gỡ chạm - gộp các thanh lệch độ sâu vài mm vào một bản mã và ép sát vào nó, bu lông trùng chỗ tính một con.
 export function banMa(members, lib, tay = [], opt = {}) {
+  const tay2 = tay.filter((t) => t.canh2); tay = tay.filter((t) => !t.canh2);
   const warnings = [], byId = new Map(members.map((m) => [m.id, m])), legs = members.filter(isLeg);
   const legNodes = new Set(legs.flatMap((m) => [key(m.p1), key(m.p2)]));
   const legAt = (nk) => legs.filter((m) => key(m.p1) === nk || key(m.p2) === nk).sort((a, b) => Math.max(b.p1[2], b.p2[2]) - Math.max(a.p1[2], a.p2[2]))[0];
@@ -306,6 +327,27 @@ export function banMa(members, lib, tay = [], opt = {}) {
         origin: roundV(add(base, mul(nrm, lo - b0)), 5), a1: roundV(a1, 6), a2: roundV(a2, 6), thick_dir: roundV(nrm, 6), poly: [[-h, -h], [h, -h], [h, h], [-h, h]],
         area_m2: round((FILLER / 1000) ** 2, 7), mass_kg: round((FILLER / 1000) ** 2 * gap * 7850, 3), bolt_max: 1, d_max_mm: dmm, leg_bolts: 0, reason: 'tấm đệm nút giao chữ X' });
     }
+  }
+  for (const o of tay2) {
+    const T = o.thanh.map((i) => byId.get(i)).filter(Boolean).map((m) => { const k = key(m.p1) === o.nut ? 0 : 1; return { m, k, f: matCanh2(m, k, lib, opt.giuDich ? m[`poff${k + 1}`] : shift.get(`${m.id}/${k}`)) }; }).filter(({ m, k }) => key(k ? m.p2 : m.p1) === o.nut);
+    if (o.xoa || !T.length) continue;
+    const { m: m0, k: k0, f: f0 } = T[0], N = f0.n, node = k0 ? m0.p2 : m0.p1, ten = `Bản mã trên cánh còn lại, nút (${node.join('; ')})`;
+    if (dot(N, o.n) < 0.99) { warnings.push(`${ten}: thanh ${m0.id} đã đổi hướng cánh, cần đặt lại bản mã`); continue; }
+    for (const t of T) { const h = dot(sub(t.f.P, f0.P), N) * 1000; if (dot(t.f.n, N) < 0.999 || Math.abs(h) > 1.5) warnings.push(`${ten}: cánh thanh ${t.m.id} không cùng mặt với thanh ${m0.id}`); }
+    const tp = o.t_mm || 6, [a1, a2] = trucMat(N), origin = add(node, mul(N, dot(sub(f0.P, node), N))), phang = (p) => { const q = sub(p, origin); return [round(dot(q, a1), 5), round(dot(q, a2), 5)]; }, lo = [], bu = [];
+    (o.bu || []).forEach((b, i) => {
+      const t = T.find((x) => x.m.id === b.id); if (!t) return;
+      let p = add(node, b.v); p = add(p, mul(N, dot(sub(origin, p), N)));
+      const c = toaCanh2(t.f, p), mep = mepCanh2(t.m, t.k, lib, c.doc, c.ngang); if (mep < EDGE[b.d] - 0.5) warnings.push(`${ten}: bu lông M${b.d} trên thanh ${b.id} ${mep < 0 ? 'nằm ngoài cánh' : `cách mép cánh ${Math.round(mep)} mm < ${EDGE[b.d]} mm`}`);
+      extra.push({ id: b.id, p, axis: N, d_mm: b.d, t_mm: lib[t.m.section].t + tp, kind: 'plate_leg', bm: plates.length, stt: bu.length });
+      lo.push({ p: phang(p), d: b.d, id: b.id, canh: bu.length }); bu.push({ v: roundV(sub(p, node), 6), d: b.d, id: b.id });
+    });
+    const dmax = Math.max(16, ...bu.map((b) => b.d)), r = 1.5 * dmax / 1000, poly = o.hinh ? o.hinh.map((v) => phang(add(node, v))) : hull(lo.flatMap(({ p: [x, y] }) => Array.from({ length: 16 }, (_, k) => [round(x + r * Math.cos(k * Math.PI / 8), 5), round(y + r * Math.sin(k * Math.PI / 8), 5)])));
+    if (poly.length < 3) continue;
+    for (const b of lo) { const c = cachMep(b.p, poly) * 1000; if (c < EDGE[b.d] - 0.5) warnings.push(`${ten}: bu lông M${b.d} của thanh ${b.id} ${c < 0 ? 'nằm ngoài bản mã' : `cách mép ${Math.round(c)} mm < ${EDGE[b.d]} mm`}`); }
+    const area = dienTich(poly);
+    plates.push({ kind: 'gusset', canh2: true, node: [...node], members: T.map((t) => t.m.id).sort((a, b) => a - b), t_mm: tp, on_leg: false, origin: roundV(origin, 5), a1: roundV(a1, 6), a2: roundV(a2, 6), thick_dir: roundV(N, 6), poly, area_m2: round(area, 5), mass_kg: round(area * tp / 1000 * 7850, 2),
+      bolt_max: Math.max(0, ...T.map((t) => bu.filter((b) => b.id === t.m.id).length)), d_max_mm: dmax, leg_bolts: bu.length, nut: o.nut, n: roundV(N, 6), sua_tay: !o.tu, tu: !!o.tu, kep: false, bu, lo, reason: o.tu ? 'nối hai mặt bên ở mũi xà, thêm khi gỡ chạm' : 'người dùng thêm trên cánh còn lại' });
   }
   const bolts = [];
   for (const e of ends) for (const [i, b] of e.bolts.entries()) {

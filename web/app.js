@@ -461,7 +461,7 @@ function showPlate(k) {
   const rows = [
     ['Loại', pl.kind === 'filler' ? 'Tấm đệm' : pl.on_leg ? 'Bản mã áp cánh thanh cánh' : 'Bản mã'],
     ['Lý do', pl.reason || ''],
-    ...(pl.leg_bolts ? [['Bu lông bắt thanh cánh', `${pl.leg_bolts} × M${pl.d_max_mm}`]] : []),
+    ...(pl.leg_bolts ? [[pl.canh2 ? 'Bu lông' : 'Bu lông bắt thanh cánh', `${pl.leg_bolts} × M${pl.d_max_mm}`]] : []),
     ['Chiều dày', pl.t_mm + ' mm'], ['Diện tích', fmt(pl.area_m2 * 1e4, 0) + ' cm²'],
     ['Khối lượng', fmt(pl.mass_kg, 2) + ' kg'], ['Thanh nối', pl.members.join(', ')],
     ['Bu lông lớn nhất', `${pl.bolt_max} con / đầu thanh, d = ${pl.d_max_mm} mm`],

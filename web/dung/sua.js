@@ -3,7 +3,7 @@ import { add, sub, mul, dot, unit, dist, round, roundV, key } from './vec.js';
 import { VARIANTS, isLeg } from './huong_canh.js';
 import { tietDien } from './tiet_dien.js';
 import { tinhLaiDoDich } from './dung.js';
-import { timTay } from './ban_ma.js';
+import { timTay, hinhThanh } from './ban_ma.js';
 
 // 8 phép đối xứng của thân vuông: 4 góc xoay, có / không lật gương
 const OPS = [];
@@ -93,10 +93,11 @@ export function banMaDoiXung(members, ref, phamVi, plates = null) {
       const a = op.f(m.p1), b = op.f(m.p2);
       const o = op === OPS[0] ? m : members.find((x) => !isLeg(x) && ((dist(x.p1, a) < 3e-3 && dist(x.p2, b) < 3e-3) || (dist(x.p1, b) < 3e-3 && dist(x.p2, a) < 3e-3)));
       if (!o) continue;
+      if (ref.canh2) { const h = hinhThanh(m), q = hinhThanh(o); if (dot(op.f(h.e1), q.e1) < 0.99 || dot(op.f(h.e2), q.e2) < 0.99) continue; }      // cánh còn lại phải quay cùng phía
       thanh.push(o.id); nut = key(dist(o.p1, nd) < dist(o.p2, nd) ? o.p1 : o.p2);
     }
     const id = nut + [...thanh].sort().join();
-    const co = !plates || op === OPS[0] || plates.some((p) => p.kind === 'gusset' && p.nut === nut && p.members.length === thanh.length && thanh.every((i) => p.members.includes(i)));
+    const co = !plates || op === OPS[0] || plates.some((p) => p.kind === 'gusset' && !p.canh2 === !ref.canh2 && p.nut === nut && p.members.length === thanh.length && thanh.every((i) => p.members.includes(i)));
     if (co && thanh.length === src.length && !seen.has(id)) { seen.add(id); out.push({ nut, thanh, n, op }); }
   }
   return out;
@@ -112,10 +113,10 @@ export function datBanMa(nx, ref, phamVi, va) {
   const by = new Map(nx.members.map((m) => [m.id, m]));
   const ung = (op, id) => { const m = by.get(id); if (!m || op === OPS[0]) return m && id; const a = op.f(m.p1), b = op.f(m.p2), o = nx.members.find((x) => (dist(x.p1, a) < 3e-3 && dist(x.p2, b) < 3e-3) || (dist(x.p1, b) < 3e-3 && dist(x.p2, a) < 3e-3)); return o && o.id; };
   for (const { nut, thanh, n, op } of ds) {
-    const cu = timTay(tay, nut, n, thanh);
+    const cu = timTay(tay.filter((t) => !t.canh2 === !ref.canh2), nut, n, thanh);
     tay = tay.filter((t) => t !== cu);
     if (!va) continue;
-    const { xoa, ...giu } = cu || {}, t = { ...giu, ...va, nut, thanh, n };
+    const { xoa, ...giu } = cu || {}, t = { ...giu, ...va, nut, thanh, n, ...(ref.canh2 ? { canh2: true } : {}) };
     delete t.tu;                                  // từ đây là bản mã người dùng sửa, tự gỡ chạm không động vào
     if (va.hinh) t.hinh = va.hinh.map((v) => roundV(op.f(v), 6));
     if (va.bu) t.bu = va.bu.map((b) => { const i = b.id === undefined ? undefined : ung(op, b.id); return { v: roundV(op.f(b.v), 6), d: b.d, ...(i === undefined ? {} : { id: i }) }; });

@@ -2,9 +2,9 @@
 // lùi khỏi nút hoặc vát góc cánh còn lại, vừa đủ hết chạm. Bước 5 mm. Đầu thanh có bu lông sửa tay thì không động tới.
 import { add, sub, mul, neg, dot, cross, len, dist, unit, key, axis, round, roundV } from './vec.js';
 import { isLeg } from './huong_canh.js';
-import { banMa, hinhThanh, noiThang, EDGE, hull, haiPhia, luiBl, tamBe } from './ban_ma.js';
+import { banMa, hinhThanh, noiThang, EDGE, hull, haiPhia, luiBl, tamBe, kcDau, kcBu, matCanh2, diemCanh2, mepCanh2, cungMat2 } from './ban_ma.js';
 import { khoiThanh, khoiBanMa, lunNhom, vatCua } from './khoi_loi.js';
-import { lopBuLong, canBuLong, taoSoi, cacThan } from './bu_long.js';
+import { lopBuLong, canBuLong, taoSoi, cacThan, muiHo } from './bu_long.js';
 
 const LAN = 3;                                     // mm cánh được ép lấn vào bản mã
 const LUI_BU = 120;                                // mm, lùi nhiều nhất để đầu bu lông hết cấn
@@ -438,6 +438,64 @@ function ghiLai(m, truoc) {                        // chỉ giữ các mục đ�
   if (bo.length || Object.keys(cu).length) { m.go_truoc = { bo, cu }; m.go_sau = bam(chup(m)); }
 }
 
+// Người dùng chốt: 4 mặt cột phải giống nhau, chỉ khác ở chỗ lắp xà. Bu lông bản mã được đặt lần lượt từng mặt, mặt sau né mặt trước nên có thể lệch nhau:
+// lấy trọn bộ bản mã của MỘT góc cột rồi xoay sang các góc còn lại, chọn góc mẫu ít vướng nhất. Bản mã bắt xà, bản mã người dùng đã sửa: không động vào.
+function deuBanMa(nx, R0, tinh) {
+  const { members, sections: lib } = nx, quay = (p, j = 1) => { for (let i = 0; i < j; i++) p = [-p[1], p[0], p[2]]; return p; }, by = new Map(members.map((m) => [m.id, m])), anh = new Map();
+  for (const m of members) { if (m.xa) continue; const a = quay(m.p1), b = quay(m.p2), o = members.find((x) => !x.xa && isLeg(x) === isLeg(m) && ((dist(x.p1, a) < 4e-3 && dist(x.p2, b) < 4e-3) || (dist(x.p2, a) < 4e-3 && dist(x.p1, b) < 4e-3))); if (o) anh.set(m.id, o.id); }
+  const xoayId = (i, j) => { for (let n = 0; n < j; n++) i = anh.get(i); return i; }, goc4 = (p) => Math.floor(((Math.atan2(p[1], p[0]) + 2 * Math.PI + 1e-3) % (2 * Math.PI)) / (Math.PI / 2));
+  const muc = (p) => (nx.bm_tay || []).find((t) => !t.canh2 && t.nut === p.nut && Math.abs(dot(t.n, p.n)) > 0.99 && t.thanh.some((i) => p.members.includes(i)));
+  const P = R0.plates.filter((p) => p.kind === 'gusset' && p.mat_cot && !p.be && !p.members.some((i) => by.get(i).xa) && !(muc(p) && !muc(p).tu)), sau = new Map(), co = new Set();
+  for (const p of P) { const M = p.members.map((i) => anh.get(i)).sort((a, b) => a - b).join(), nd = quay(p.node), o = P.find((x) => x.members.join() === M && dist(x.node, nd) < 5e-3); if (o && o !== p) { sau.set(p, o); co.add(o); } }
+  const vong = [], xong = new Set();
+  for (const p of [...P.filter((x) => !co.has(x)), ...P]) { if (xong.has(p) || !sau.has(p)) continue; const c = []; for (let x = p; x && !xong.has(x); x = sau.get(x)) { xong.add(x); c.push(x); }
+    if (c.length < 2) continue; const r = Math.hypot(p.node[0], p.node[1]), g = (q) => { let v = q; for (let j = 0; j < 4; j++) { if (goc4(v) === 0) return v; v = quay(v); } return v; }, n0 = g(p.node); let v = vong.find((x) => dist(x.n0, n0) < 6e-3); void r;
+    if (!v) vong.push(v = { n0, C: [] }); v.C.push(c); }
+  if (!vong.length) return R0;
+  const tay0 = nx.bm_tay || [], bo = new Set(vong.flatMap((v) => v.C.flat()).map(muc).filter(Boolean)), mucCu = new Map(vong.flatMap((v) => v.C.flat()).map((p) => [p, muc(p)]));
+  const theo = (v, mau) => v.C.flatMap((c) => { const s = c.find((p) => goc4(p.node) === mau) || c[0], t = mucCu.get(s), i = c.indexOf(s); if (!t) return [];
+    return c.map((p, k) => { const j = (k - i + 4) % 4, lui = k < i ? i - k : 0; if (!j) return t;      // k < i: xoay ngược = xoay tiếp cho đủ vòng, thanh tra ngược theo bảng ảnh
+      const id = (x) => (lui ? [...anh.keys()].find((y) => xoayId(y, lui) === x) : xoayId(x, j));
+      return { ...t, nut: p.nut, n: p.n, thanh: p.members, ...(t.bu ? { bu: t.bu.map((b) => ({ ...b, v: roundV(quay(b.v, j), 6), ...(b.id === undefined ? {} : { id: id(b.id) }) })) } : {}) }; }); });
+  const khac = tay0.filter((t) => !bo.has(t)), gia = (R) => { const D = [...canBuLong(members, lib, R.plates, R.bolts), ...kiemHet(members, lib, R.plates)].map((x) => x.p), lop = lopBuLong(members, lib, R.plates, R.bolts); R.bolts.forEach((b, i) => { if (b.kind !== 'cross' && lop[i] < 2) D.push(b.p); });
+    return vong.map((v) => D.filter((p) => { const a = [...p]; return [0, 1, 2, 3].some((j) => dist(quay(a, j), v.n0) < 0.5); }).length); };
+  const T = [0, 1, 2, 3].map((mau) => { nx.bm_tay = [...khac, ...vong.flatMap((v) => theo(v, mau))]; return gia(tinh()); });
+  nx.bm_tay = [...khac, ...vong.flatMap((v, i) => { const g = T.map((t) => t[i]); return theo(v, g.indexOf(Math.min(...g))); })];
+  return tinh();
+}
+// Đặt bản mã phẳng lên cánh còn lại của các đầu thanh E = [{m, k}] (cùng mặt): tìm chỗ bu lông gần đầu thanh nhất mà đủ khoảng cách mép, không cấn thép.
+// Trả về mục bm_tay (cờ `can` = số chỗ còn vướng ở phương án tốt nhất) hoặc null.
+export function datCanh2(members, lib, plates, bolts, E) {
+  const node = E[0].k ? E[0].m.p2 : E[0].m.p1, F = E.map(({ m, k }) => ({ m, k, f: matCanh2(m, k, lib) })), t_mm = [6, 8, 10, 12].find((t) => t >= Math.min(...E.map(({ m }) => lib[m.section].t))) || 12;
+  const gan = members.filter((o) => khoiThanh(o, lib).some((g) => [0, 1, 2].every((i) => g.lo[i] < node[i] + 0.7 && g.hi[i] > node[i] - 0.7))), PL = plates.filter((p) => dist(p.node, node) < 1.2), chiso = new Map(plates.map((p, i) => [i, PL.indexOf(p)])), BL = bolts.filter((b) => dist(b.p, node) < 0.7).map((b) => (b.bm === undefined ? b : { ...b, bm: chiso.get(b.bm) }));
+  const dem = (P, B) => canBuLong(gan, lib, P, B).length + kiemHet(gan, lib, P).length, d0 = dem(PL, BL); let tot = null;
+  const co = (m) => { const d = m.bolt ? m.bolt.d_mm : 16; return lib[m.section].b / 2 < EDGE[d] ? 16 : d; };
+  for (let x = 0; x <= 200; x += BUOC) {
+    const bu = []; let duoc = true;
+    for (const { m, k, f } of F) { const d = co(m), n = Math.max(1, m.bolt ? m.bolt.count : 1);
+      for (let i = 0; i < n; i++) { const doc = kcDau(m.type, d) + x + i * kcBu(d), xx = k ? f.L - doc : doc;
+        if (doc > f.L / 2 || mepCanh2(m, k, lib, doc, 0) < EDGE[d] || (m.bends || []).some((b) => xx > b.x0 - b.ramp - 30 && xx < b.x1 + b.ramp + 30)) duoc = false;
+        bu.push({ v: roundV(sub(diemCanh2(f, doc), node), 6), d, id: m.id }); } }
+    if (!duoc) continue;
+    const t = { nut: key(node), n: roundV(F[0].f.n, 6), thanh: F.map((e) => e.m.id), t_mm, canh2: true, buoc: true, bu }, R = banMa(F.map((e) => ({ ...e.m, bolt: null, bl_tay: undefined })), lib, [t], { sat: true, dem: false, giuDich: true }), p = R.plates.find((q) => q.canh2); if (!p) continue;
+    const can = dem([...PL, p], [...BL, ...R.bolts.map((b) => ({ ...b, bm: PL.length }))]) - d0;
+    if (!tot || can < tot.can) tot = { t, can }; if (can <= 0) break;
+  }
+  return tot && { ...tot.t, can: Math.max(0, tot.can) };
+}
+// Mũi xà chưa nối hai mặt bên: bản mã nằm ngang trên cánh ngang của các thanh biên (người dùng chốt)
+function muiXa(nx, R) {
+  const { members, sections: lib } = nx; let n = 0;
+  for (const h of muiHo(members, lib, R.plates, R.bolts)) {
+    if ((nx.bm_tay || []).some((t) => t.canh2 && t.nut === h.nut)) continue;
+    let tot = null;
+    for (const e of h.dau) { const E = cungMat2(members, lib, e.m, e.k).filter((o) => o.m.xa); if (Math.abs(dot(matCanh2(e.m, e.k, lib).n, [0, 0, 1])) < 0.99 || !E.some((o) => Math.abs(dot(o.m.e2, e.m.e2)) < 0.99)) continue;
+      const t = datCanh2(members, lib, R.plates, R.bolts, E); if (t && !t.can) { tot = t; break; } }
+    if (!tot) continue;
+    const { can, ...t } = tot; nx.bm_tay = [...(nx.bm_tay || []), { ...t, tu: true }]; n++;
+  }
+  return n;
+}
 export function goCham(nx) {
   traLai(nx); const truoc = new Map(nx.members.map((m) => [m, structuredClone(m)]));
   const { members, sections: lib } = nx, tk = { lui: 0, vat: 0, ep: 0, khong: [] }; let thr = noiThang(members); const chain = chuoi(members, thr);
@@ -579,10 +637,11 @@ export function goCham(nx) {
   { const lop = lopBuLong(members, lib, R.plates, R.bolts), ho = new Set(R.bolts.flatMap((b, i) => (b.kind === 'member' && lop[i] < 2 ? [`${b.id}/${b.dau}`] : []))); tk.cheo = cheoXa(nx, R, ho); if (tk.cheo) tinh(); }
   tk.be = beCanh(members, lib, R.plates);
   tk.lui = lui.size; tk.xaNhat = Math.max(0, ...lui.values()); tk.luiMap = lui;
-  dem = true; tinh();
+  dem = true; tinh(); deuBanMa(nx, R, () => { tinh(); return R; });
   // bản mã, bu lông bản mã đặt sau cùng, cánh vừa bẻ có thể lại vướng đầu bu lông: dời riêng bu lông, chỉ nhận khi bớt cấn mà không thêm chỗ chạm
   { const dem2 = () => [canBuLong(members, lib, R.plates, R.bolts).length, kiemHet(members, lib, R.plates).length], cu = new Map(members.map((m) => [m, [m.bl_lui, m.tu_go]])), a = dem2();
     if (a[0]) { tranhBu(true); deu4(); tinh(); const b = dem2(); if (b[0] >= a[0] || b[1] > a[1]) { for (const [m, [l, t]] of cu) { if (l) m.bl_lui = l; else delete m.bl_lui; if (t) m.tu_go = t; else delete m.tu_go; } tinh(); } } }
+  tk.mui = muiXa(nx, R); if (tk.mui) tinh();
   tk.can = canBuLong(members, lib, R.plates, R.bolts).length;
   for (const [m, t] of truoc) ghiLai(m, t);
   Object.assign(nx, { plates: R.plates, bolts: R.bolts });

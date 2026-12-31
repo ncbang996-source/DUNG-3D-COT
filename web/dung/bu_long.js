@@ -1,5 +1,5 @@
 // Lớp thép mà bu lông kẹp, vị trí thật của đầu / đai ốc và kiểm cấn thép. Hệ đo dọc trục: mm tính từ b.p theo chiều b.nut (đầu -> đai ốc).
-import { add, sub, mul, dot, neg, cross, unit, dist, round, roundV } from './vec.js';
+import { add, sub, mul, dot, neg, cross, unit, dist, round, roundV, key } from './vec.js';
 import { khoiThanh, khoiBanMa, langTru, lun } from './khoi_loi.js';
 
 export const BK_DAU = 0.9;                         // bán kính đầu, đai ốc kể cả vòng đệm = 0,9 d (như đã dùng cho cột N122)
@@ -87,6 +87,21 @@ export function taoSoi(members, lib, plates) {
     } };
 }
 export function cacThan(soi, bolts) { return bolts.map((b) => { const r = soi.kep(b); return r && { b, r, ...than(b, r) }; }).filter(Boolean); }
+
+// Mũi xà: thanh của các mặt bên khác nhau gặp nhau tại nút không có thanh cánh mà chưa có bu lông / bản mã nào nối chúng lại
+export function muiHo(members, lib, plates, bolts) {
+  const nut = new Map(), out = [], chan = new Set(members.filter((m) => m.rule === 'leg').flatMap((m) => [key(m.p1), key(m.p2)]));
+  for (const m of members) if (m.xa && m.rule === 'face') [m.p1, m.p2].forEach((p, k) => { const s = key(p); if (!chan.has(s)) nut.has(s) ? nut.get(s).push({ m, k, p }) : nut.set(s, [{ m, k, p }]); });
+  let g = null;
+  for (const [s, E] of nut) {
+    if (E.length < 2 || !E.some((e) => Math.abs(dot(e.m.e2, E[0].m.e2)) < 0.99)) continue;
+    g = g || moiKhoi(members, lib, plates);
+    const cha = new Map(), f = (x) => { while (cha.has(x) && cha.get(x) !== x) x = cha.get(x); return x; };
+    for (const b of bolts) if (dist(b.p, E[0].p) < 0.6) { const r = lopKep(b, g(b.p), 3); if (!r) continue; const I = [...r.khoi].map((x) => x.id ?? `b${x.bm}`); for (const i of I) cha.set(f(i), f(I[0])); }
+    if (new Set(E.map((e) => f(e.m.id))).size > 1) out.push({ nut: s, p: E[0].p, dau: E });
+  }
+  return out;
+}
 
 export function canBuLong(members, lib, plates, bolts) {
   const g = moiKhoi(members, lib, plates), out = [], C = [];

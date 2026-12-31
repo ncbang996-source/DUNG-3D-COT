@@ -5,9 +5,9 @@ import { readFileSync as R } from 'fs';
 import { docPdf } from '../web/dung/doc_pdf.js';
 import { dung } from '../web/dung/dung.js';
 import * as S from '../web/dung/sua.js';
-import { banMa, cachMep } from '../web/dung/ban_ma.js';
-import { goCham, kiemHet, lopBuLong, canBuLong } from '../web/dung/go_cham.js';
-import { demKhe } from '../web/dung/bu_long.js';
+import { banMa, cachMep, matCanh2, cungMat2 } from '../web/dung/ban_ma.js';
+import { goCham, kiemHet, lopBuLong, canBuLong, datCanh2 } from '../web/dung/go_cham.js';
+import { demKhe, muiHo } from '../web/dung/bu_long.js';
 
 const at = (p) => new URL('../' + p, import.meta.url), dxf = R(at('data/NC111-32.dxf'), 'latin1');
 const lines = await docPdf(R(at('data/TIET_DIEN_NC111-32.pdf'))), js = dung(dxf, lines, 'x'), py = JSON.parse(R(at('web/data/scene.json')));
@@ -107,6 +107,23 @@ test('tự gỡ chạm: gần hết chạm, 4 mặt giống nhau, chạy lại k
     const R = banMa(y.members, y.sections, y.bm_tay, { sat: true }).plates.filter((p) => p.be && p.nut === x.nut); assert.deepEqual(R.map((p) => p.t_mm), [8, 8]);      // đổi chiều dày một phần thì cả tấm đổi
   }
   assert.equal(ho.length, 0, `đầu thanh hở: ${ho}`);
+  // 4 mặt cột giống nhau trừ chỗ lắp xà: bản mã mặt cột không bắt xà xoay 90° phải trùng bản mã mặt kế tiếp (hình, bu lông, chiều dày)
+  { const q = (p) => [-p[1], p[0], p[2]], kc = (u, v) => Math.hypot(...u.map((x, i) => x - v[i])), T = new Map(a.members.map((m) => [m.id, m])), xa = (p) => p.be || p.members.some((i) => T.get(i).xa), P = a.plates.filter((p) => p.mat_cot && p.kind === 'gusset'); let n = 0;
+    const anh = (m) => a.members.find((x) => x.rule === 'face' && ((kc(x.p1, q(m.p1)) < 4e-3 && kc(x.p2, q(m.p2)) < 4e-3) || (kc(x.p2, q(m.p1)) < 4e-3 && kc(x.p1, q(m.p2)) < 4e-3)));
+    for (const p of P) { if (xa(p)) continue; const M = p.members.map((i) => anh(T.get(i)).id).sort((x, y) => x - y).join(), o = P.find((x) => !xa(x) && x.members.join() === M && kc(x.node, q(p.node)) < 5e-3); if (!o) continue; n++;
+      assert.equal(o.t_mm, p.t_mm); assert.equal(o.bu.length, p.bu.length); p.bu.forEach((b, i) => assert.ok(kc(q(b.v), o.bu[i].v) < 1.5e-3, `bản mã ${p.members} - ${o.members}`)); }
+    assert.ok(n > 150, `chỉ so được ${n}`); }
+  // mũi xà trên cùng: bản mã nằm ngang trên cánh ngang của hai thanh biên nối hai mặt bên
+  const mui = a.plates.filter((p) => p.canh2); assert.equal(mui.length, 1); assert.deepEqual(mui[0].members, [1217, 1218]); assert.ok(Math.abs(mui[0].n[2] - 1) < 1e-6 && mui[0].tu);
+  assert.equal(muiHo(a.members, a.sections, a.plates, a.bolts).length, 0); assert.equal(muiHo(a.members, a.sections, a.plates.filter((p) => !p.canh2), a.bolts.filter((b) => a.plates[b.bm] !== mui[0])).length, 1);
+  { const y = structuredClone(a), tinh = () => banMa(y.members, y.sections, y.bm_tay, { sat: true });
+    S.datBanMa(y, mui[0], 'xoay', { t_mm: 8 }); let q = tinh().plates.filter((p) => p.canh2); assert.equal(q.length, 1); assert.equal(q[0].t_mm, 8); assert.ok(q[0].sua_tay);
+    goCham(y); q = y.plates.filter((p) => p.canh2); assert.equal(q.length, 1); assert.equal(q[0].t_mm, 8);                       // sửa tay giữ nguyên khi gỡ lại
+    S.datBanMa(y, q[0], 'xoay', { xoa: true }); assert.equal(tinh().plates.filter((p) => p.canh2).length, 0); }
+  { // thêm tay trên cánh còn lại: thanh ngang mặt cột ở góc cột, 4 mặt giống nhau
+    const y = structuredClone(a), goc4 = (x) => { for (const j of [0, 1]) if (y.members.some((l) => l.rule === 'leg' && Math.hypot(...l.p1.map((v, i) => v - (j ? x.p2 : x.p1)[i])) < 1e-3)) return j; return -1; }, m = y.members.find((x) => x.rule === 'face' && !x.xa && Math.abs(x.p1[2] - x.p2[2]) < 1e-3 && goc4(x) >= 0 && cungMat2(y.members, y.sections, x, goc4(x)).length > 1), k = goc4(m), E = cungMat2(y.members, y.sections, m, k), t = datCanh2(y.members, y.sections, y.plates, y.bolts, E); assert.ok(t && t.bu.length >= E.length);
+    const ref = { node: k ? m.p2 : m.p1, n: matCanh2(m, k, y.sections).n, members: E.map((e) => e.m.id), canh2: true }, n = S.datBanMa(y, ref, 'xoay', { buoc: true, t_mm: t.t_mm, bu: t.bu }), R = banMa(y.members, y.sections, y.bm_tay, { sat: true }), q = R.plates.filter((p) => p.canh2 && !p.tu); assert.equal(n, 4); assert.equal(q.length, 4);
+    const l = lopBuLong(y.members, y.sections, R.plates, R.bolts); R.bolts.forEach((b, i) => { if (q.includes(R.plates[b.bm])) assert.ok(l[i] >= 2); }); assert.equal(t.can, 0); assert.ok(!R.warnings.some((w) => /cánh còn lại/.test(w))); }
   // thanh chéo trong tiết diện xà: mỗi đầu một bản mã bẻ góc nối vào thanh đứng; sửa chiều dày rồi gỡ lại vẫn giữ
   const c7 = a.plates.filter((p) => p.be && p.members.includes(1207)); assert.deepEqual(c7.map((p) => p.be.phan).sort(), ['do', 'do', 'thanh', 'thanh']);
   { const y = structuredClone(a); S.datBanMa(y, c7[0], 'mot', { t_mm: 8 }); const T = (P) => P.filter((p) => p.nut === c7[0].nut && p.be && p.members.includes(1207)).map((p) => p.t_mm);
