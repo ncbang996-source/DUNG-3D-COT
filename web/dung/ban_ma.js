@@ -8,6 +8,7 @@ const END = { brace: { 16: 25, 20: 30, 24: 40 }, main: { 16: 35, 20: 45, 24: 50 
 const PITCH = { 16: 50, 20: 60, 24: 70 };
 export const EDGE = { 16: 21, 20: 29, 24: 32 };
 const FILLER = 45;
+const SONG_SONG = 0.985;                           // mặt lệch cánh thanh cánh dưới ~10° (độ xiên thân cột 5-6°) coi là mặt cột; hơn nữa là mặt bên xà -> bản mã bẻ góc
 export const kcDau = (type, d) => Math.max(1.5 * d, END[MAIN.has(type) ? 'main' : 'brace'][d] ?? 2 * d);
 export const kcBu = (d) => Math.max(3 * d, PITCH[d] ?? 0);
 
@@ -255,7 +256,7 @@ export function banMa(members, lib, tay = [], opt = {}) {
       if (best) gan.set(best, t);
     }
     // mặt bên xà xiên so với mặt cột: một bản mã bẻ góc (kiểu 117 của N122) - phần áp mặt cột + phần bẻ theo mặt xà, đường bẻ tại góc lưng thanh cánh
-    const songSong = (N) => lgs.some((l) => Math.max(Math.abs(dot(l.e1, N)), Math.abs(dot(l.e2, N))) > 0.95);
+    const songSong = (N) => lgs.some((l) => Math.max(Math.abs(dot(l.e1, N)), Math.abs(dot(l.e2, N))) > SONG_SONG);
     if (lgs.length) for (const c of cum) {
       if (songSong(c.N) || !c.g.every((e) => byId.get(e.id).xa) || (gan.get(c) && gan.get(c).xoa)) continue;
       const a = cum.filter((q) => q !== c && !q.kem && songSong(q.N) && dot(q.N, c.N) > 0.75 && !q.g.every((e) => byId.get(e.id).xa) && !(gan.get(q) && gan.get(q).xoa)).sort((x, y) => dot(y.N, c.N) - dot(x.N, c.N))[0]; if (!a) continue;
@@ -268,7 +269,7 @@ export function banMa(members, lib, tay = [], opt = {}) {
     cum.sort((x, y) => !!x.chinh - !!y.chinh);
     const trai = (c, q, p) => add(c.be.goc, add(mul(c.be.truc, dot(sub(p, c.be.goc), c.be.truc)), mul(c.huong, dot(sub(p, c.be.goc), q.huong))));      // trải điểm p của phần q sang mặt phẳng phần c
     for (const c of cum) {
-      const { N, g } = c; if (!c.chinh && lgs.length && !lgs.some((l) => Math.max(Math.abs(dot(l.e1, N)), Math.abs(dot(l.e2, N))) > 0.95)) continue;      
+      const { N, g } = c; if (!c.chinh && lgs.length && !lgs.some((l) => Math.max(Math.abs(dot(l.e1, N)), Math.abs(dot(l.e2, N))) > SONG_SONG)) continue;      
       const o = gan.get(c), many = g.some((e) => e.count > 2), onLeg = lgs.length > 0 && !c.chinh;
       if (c.chinh && !c.chinh.pts) continue;
       const canhE = (e) => { const z = e.bolts[0][2]; return lgs.filter((l) => z >= Math.min(l.p1[2], l.p2[2]) - 1e-3 && z <= Math.max(l.p1[2], l.p2[2]) + 1e-3); };

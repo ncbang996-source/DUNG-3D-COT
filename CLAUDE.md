@@ -57,6 +57,7 @@ Người dùng là kỹ sư kết cấu, soát mô hình 3D theo bản vẽ ch�
   (đầu xà: thanh ngang dưới, thanh chéo trên) kẹp chung một bản mã (`haiPhia` trong `ban_ma.js`).
   Mặt bên xà xiên so với mặt cột -> bản mã bẻ góc (người dùng chốt, kiểu 117 của N122): `matCot` trong `ban_ma.js`, dựng thành 2 bản mã
   `be: { goc_deg, phan: 'cot' | 'xa' }` cùng nút, đường bẻ tại góc lưng thanh cánh, đường bao vẽ chung trên hình trải phẳng rồi gập.
+  Ngưỡng: mặt lệch cánh thanh cánh > ~10° (`SONG_SONG`) là mặt bên xà -> bẻ góc (D111-55 chỉ xiên 14°).
   Thanh chéo trong tiết diện xà (1207): `cheoXa` xoay cánh song song tiết diện, nối vào thanh đứng bằng bản mã bẻ góc `be2` trong mục `bm_tay`
   (`tamBe` / `beVach` trong `ban_ma.js`, 2 phần `be.phan` = 'thanh' | 'do'), thanh đánh dấu `m.cheo`. Đây là đề xuất, chưa được người dùng chốt.
   Bản mã trên CÁNH CÒN LẠI (nằm ngang trên cánh ngang biên xà / thanh ngang): mục `bm_tay` có `canh2: true`, bu lông ghi rõ từng thanh; `cungMat2` / `matCanh2` (`ban_ma.js`),
