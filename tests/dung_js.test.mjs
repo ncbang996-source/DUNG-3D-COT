@@ -88,10 +88,10 @@ test('tự gỡ chạm: gần hết chạm, 4 mặt giống nhau, chạy lại k
   assert.ok(Math.abs(u.reduce((t, v, i) => t + v * (q0[i] - p0[i]), 0)) < 3e-3);          // đầu có bu lông sửa tay không bị cắt
   assert.ok(js.members.every((m) => !m.tu_go));   // không sửa vào bản gốc
   const a = { ...js, members: js.members.map((m) => ({ ...m })) }; goCham(a);
-  const L = kiemHet(a.members, a.sections, a.plates); assert.ok(L.length <= 16, `còn ${L.length} chỗ chạm`); assert.ok(L.every((x) => x.lun < 5));
+  const L = kiemHet(a.members, a.sections, a.plates); assert.ok(L.length === 0, `còn ${L.length} chỗ chạm`);
   const lop = lopBuLong(a.members, a.sections, a.plates, a.bolts), mat = new Set(a.members.filter((m) => m.rule === 'face' && !m.xa).map((m) => m.id));
   a.bolts.forEach((b, i) => { if (b.kind === 'member' && mat.has(b.id)) assert.ok(lop[i] >= 2, `bu lông thanh ${b.id}`); });
-  const can = canBuLong(a.members, a.sections, a.plates, a.bolts); assert.ok(can.length <= 4 && can.every((c) => c.lun < 2), `còn ${can.length} chỗ đầu bu lông cấn`);
+  const can = canBuLong(a.members, a.sections, a.plates, a.bolts); assert.ok(can.length === 0, `còn ${can.length} chỗ đầu bu lông cấn`);
   // đầu xà: thanh ngang (dưới) và thanh chéo (trên) kẹp chung một bản mã
   for (const [z, ngang, cheo] of [[39.5, 909, 922], [43.5, 1004, 1017], [47.5, 1099, 1112]]) {
     const P = a.plates.filter((p) => p.kind === 'gusset' && !p.mat_cot && Math.hypot(p.node[0] + 3.5, p.node[1] - 1, p.node[2] - z) < 0.01);

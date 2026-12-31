@@ -64,7 +64,10 @@ Người dùng là kỹ sư kết cấu, soát mô hình 3D theo bản vẽ ch�
   `datCanh2` tìm chỗ bu lông, nút "Trên cánh còn lại". Mũi xà chưa nối hai mặt bên (`muiHo`): gỡ chạm tự thêm bản mã ngang (`muiXa`, người dùng chốt kiểu a).
   Bản mã ngang nối 2 thanh đối xứng: sửa bu lông / hình một bên thì bên kia tự theo (`doiCanh2`, `lapDoi`), trừ khi chọn "Chỉ chỗ này".
   Người dùng chốt: 4 MẶT CỘT PHẢI GIỐNG NHAU (xoay 90°: thanh, bản mã, bu lông), chỉ khác ở chỗ lắp xà -> `deuBanMa` lấy bản mã của một góc cột làm mẫu, xoay sang các góc kia.
-  NC111-32: 849 -> 15 chỗ chạm (lún <= 4 mm), đầu bu lông cấn 225 -> 4 (1,3 mm, vách cao 28,8 m), không còn đầu thanh nào có bu lông 1 lớp.
+  Bước cuối khi gỡ: `vatSot` (vát thêm góc mép cánh), `doiSot` (dời đầu thanh dọc trục 5..20 mm, thanh vách một đoạn dời ngang <= 15 mm, hoặc dời
+  riêng bu lông bản mã <= 15 mm; cả nhóm đối xứng dời như nhau; chỉ nhận khi số lỗi quanh đó giảm và không loại nào tăng). `canDau`: đầu thanh vách đặt
+  trước né lại bu lông đặt sau. Thân cột đổi độ xiên tại nút: bản mã chỉ bắt vào đoạn thanh cánh áp phẳng với nó. `kiemHet` bỏ qua các đoạn của cùng một thanh liền.
+  NC111-32: 849 -> 0 chỗ chạm, 0 chỗ đầu bu lông cấn, không còn bu lông nào kẹp 1 lớp (bài thử giữ mức 0).
   Mã JS chuyển từ `src/*.py`; đổi quy tắc hướng cánh / bản mã phải sửa CẢ HAI bên.
   Thanh chéo vách nhiều đoạn (xuyên tâm) là MỘT thanh thẳng: lưng hai nửa cùng một phía (`daoLung` / `dao_lung`), `tuaCanh` dời cả thanh theo
   đường nối hai bu lông đầu (`dauKia`, `keoThang`), không xoay từng nửa.
