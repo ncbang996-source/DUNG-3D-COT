@@ -68,5 +68,5 @@ function tamGiac(P) {                            // đa giác bất kỳ -> các
   }
   out.push(Q); return out;
 }
-export const khoiBanMa = (p) => tamGiac(p.poly).map((Q) => langTru(Q.map(([x, y]) => add(add(p.origin, mul(p.a1, x)), mul(p.a2, y))), mul(p.thick_dir, p.t_mm / 1000)));
+export const khoiBanMa = (p) => (p.manh || tamGiac(p.poly)).map((Q) => langTru(Q.map(([x, y]) => add(add(p.origin, mul(p.a1, x)), mul(p.a2, y))), mul(p.thick_dir, p.t_mm / 1000)));
 export function lunNhom(A, B, eps) { let m = 0; for (const a of A) for (const b of B) m = Math.max(m, lun(a, b, eps)); return m; }

@@ -1,5 +1,6 @@
 // Bu lông + bản mã + tấm đệm đề xuất theo quy tắc (chuyển từ src/plates.py, xem chú thích đầy đủ ở đó).
 import { demKhe, ghiKep } from './bu_long.js';
+import { dungNoi, thieuNoi, quaNut, khoangZ } from './noi_canh.js';
 import { add, sub, mul, neg, dot, cross, len, unit, dist, key, axis, round, roundV } from './vec.js';
 import { isLeg } from './huong_canh.js';
 
@@ -147,7 +148,7 @@ export function banMa(members, lib, tay = [], opt = {}) {
   const tay2 = tay.filter((t) => t.canh2); tay = tay.filter((t) => !t.canh2);
   const warnings = [], byId = new Map(members.map((m) => [m.id, m])), legs = members.filter(isLeg);
   const legNodes = new Set(legs.flatMap((m) => [key(m.p1), key(m.p2)]));
-  const legAt = (nk) => legs.filter((m) => key(m.p1) === nk || key(m.p2) === nk).sort((a, b) => Math.max(b.p1[2], b.p2[2]) - Math.max(a.p1[2], a.p2[2]))[0];
+  const legAt = (nk) => quaNut(legs.filter((m) => key(m.p1) === nk || key(m.p2) === nk), nk).sort((a, b) => Math.max(b.p1[2], b.p2[2]) - Math.max(a.p1[2], a.p2[2]))[0];
   const crossN = new Map();
   for (const m of members) if (m.x_pair) for (const p of [m.p1, m.p2]) if (!legNodes.has(key(p))) { const k = key(p); crossN.has(k) ? crossN.get(k).ms.push(m) : crossN.set(k, { p, ms: [m] }); }
   for (const [k, v] of crossN) if (v.ms.length < 4) crossN.delete(k);
@@ -263,7 +264,7 @@ export function banMa(members, lib, tay = [], opt = {}) {
   // Nút khác: nằm trong khe giữa lớp thanh trong và lớp thanh ngoài.
   function matCot(nk, es) {
     if (!es.length) return;
-    const node = es[0].node, lgs = legs.filter((m) => key(m.p1) === nk || key(m.p2) === nk), cum = [];
+    const node = es[0].node, lgs = quaNut(legs.filter((m) => key(m.p1) === nk || key(m.p2) === nk), nk), cum = [];
     const ng = (e) => (byId.get(e.id).variant.startsWith('in') ? neg(e.n) : e.n), nam = (e) => Math.abs(axis(byId.get(e.id))[2]) < 1e-3;
     for (const e of [...es].sort((a, b) => nam(a) - nam(b) || a.id - b.id)) { const N = ng(e), c = cum.find((q) => dot(q.N, N) > (nam(e) ? 0.99 : 1 - 1e-4)); c ? c.g.push(e) : cum.push({ N, g: [e] }); }
     const gan = new Map();
@@ -289,7 +290,7 @@ export function banMa(members, lib, tay = [], opt = {}) {
       const { N, g } = c; if (!c.chinh && lgs.length && !lgs.some((l) => Math.max(Math.abs(dot(l.e1, N)), Math.abs(dot(l.e2, N))) > SONG_SONG)) continue;      
       const o = gan.get(c), many = g.some((e) => e.count > 2), onLeg = lgs.length > 0 && !c.chinh;
       if (c.chinh && !c.chinh.pts) continue;
-      const canhE = (e) => { const z = e.bolts[0][2]; return lgs.filter((l) => z >= Math.min(l.p1[2], l.p2[2]) - 1e-3 && z <= Math.max(l.p1[2], l.p2[2]) + 1e-3); };
+      const canhE = (e) => { const z = e.bolts[0][2]; return lgs.filter((l) => z >= khoangZ(l)[0] - 1e-3 && z <= khoangZ(l)[1] + 1e-3); };
       if (o ? o.xoa : !(c.be || many || (onLeg && g.length >= 2))) {      // không có bản mã: ép sát thẳng vào đoạn thanh cánh có bu lông
         if (onLeg) for (const e of g) { const m = byId.get(e.id), c = canhE(e); if (!c.length || m.xa) continue; const l = lib[c[0].section], dl = (l.b / 2 - (m.variant.startsWith('in') ? l.t : 0)) / 1000 - dot(sub(e.P, node), N); if (Math.abs(dl) > 2e-4 && Math.abs(dl) < 0.016) shift.set(`${e.id}/${e.end}`, mul(N, dl)); }
         continue;
@@ -297,7 +298,7 @@ export function banMa(members, lib, tay = [], opt = {}) {
       const trong = (e) => byId.get(e.id).variant.startsWith('in'), sau = (p) => dot(sub(p, node), N);
       const tmin = Math.min(...g.map((e) => e.t)); let tp = (o && o.t_mm) || (SERIES.find((t) => t >= tmin - 1e-9) ?? 6), mat; if (c.be) tp = c.be.t;
       // cột đổi cỡ thanh cánh tại nút: thanh trong áp đúng đoạn thanh cánh có bu lông của nó
-      const liE = (e) => { const z = e.bolts[0][2], c = lgs.filter((l) => z >= Math.min(l.p1[2], l.p2[2]) - 1e-3 && z <= Math.max(l.p1[2], l.p2[2]) + 1e-3); return c.length ? Math.max(...c.map((l) => lib[l.section].b / 2 - lib[l.section].t)) / 1000 : Math.min(...lgs.map((l) => lib[l.section].b / 2 - lib[l.section].t)) / 1000; };
+      const liE = (e) => { const z = e.bolts[0][2], c = lgs.filter((l) => z >= khoangZ(l)[0] - 1e-3 && z <= khoangZ(l)[1] + 1e-3); return c.length ? Math.max(...c.map((l) => lib[l.section].b / 2 - lib[l.section].t)) / 1000 : Math.min(...lgs.map((l) => lib[l.section].b / 2 - lib[l.section].t)) / 1000; };
       if (onLeg) {
         const lb = Math.max(...lgs.map((l) => lib[l.section].b / 2)) / 1000;
         mat = lb;
@@ -392,6 +393,9 @@ export function banMa(members, lib, tay = [], opt = {}) {
     plates.push({ kind: 'gusset', canh2: true, node: [...node], members: T.map((t) => t.m.id).sort((a, b) => a - b), t_mm: tp, on_leg: false, origin: roundV(origin, 5), a1: roundV(a1, 6), a2: roundV(a2, 6), thick_dir: roundV(N, 6), poly, area_m2: round(area, 5), mass_kg: round(area * tp / 1000 * 7850, 2),
       bolt_max: Math.max(0, ...T.map((t) => bu.filter((b) => b.id === t.m.id).length)), d_max_mm: dmax, leg_bolts: bu.length, nut: o.nut, n: roundV(N, 6), sua_tay: !o.tu, tu: !!o.tu, kep: false, bu, lo, reason: o.tu ? 'nối hai mặt bên ở mũi xà, thêm khi gỡ chạm' : 'người dùng thêm trên cánh còn lại' });
   }
+  for (const m of legs) if (m.noi && !m.noi.cho) { const q = dungNoi(m, byId, lib); extra.push(...q.bolts.map((b) => ({ ...b, bm: b.bm + plates.length }))); plates.push(...q.plates); }
+  { const T = thieuNoi(members), Z = new Map(); for (const c of T) { const z = c.node[2].toFixed(2); Z.has(z) ? Z.get(z).push(c) : Z.set(z, [c]); }
+    for (const [z, C] of Z) warnings.push(`Cao ${+z} m: thanh cánh đổi ${C[0].duoi.section} / ${C[0].tren.section} ở ${C.length} góc cột chưa có mối nối${opt.sat ? ' (thân cột gãy độ xiên đúng chỗ nối, cần làm tay)' : ', bấm Tự gỡ chạm tại nút để app thêm'}`); }
   const bolts = [];
   for (const e of ends) for (const [i, b] of e.bolts.entries()) {
     const p = add(b, shift.get(`${e.id}/${e.end}`) || [0, 0, 0]);

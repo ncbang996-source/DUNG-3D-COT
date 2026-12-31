@@ -6,6 +6,7 @@ import { docPdf } from '../web/dung/doc_pdf.js';
 import { dung } from '../web/dung/dung.js';
 import * as S from '../web/dung/sua.js';
 import { banMa, cachMep, matCanh2, cungMat2 } from '../web/dung/ban_ma.js';
+import { thieuNoi } from '../web/dung/noi_canh.js';
 import { goCham, kiemHet, lopBuLong, canBuLong, datCanh2 } from '../web/dung/go_cham.js';
 import { demKhe, muiHo } from '../web/dung/bu_long.js';
 
@@ -14,6 +15,7 @@ const lines = await docPdf(R(at('data/TIET_DIEN_NC111-32.pdf'))), js = dung(dxf,
 const near = (a, b, e) => (typeof b === 'number' ? Math.abs(a - b) <= e : Array.isArray(b) ? a?.length === b.length && b.every((v, i) => near(a[i], v, e))
   : b && typeof b === 'object' ? a && Object.keys(b).every((k) => near(a[k], b[k], e)) : a === b);
 
+const near2 = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
 test('thanh, bản mã, bu lông trùng bản Python', () => {
   assert.equal(js.members.length, py.members.length);
   const by = new Map(py.members.map((m) => [m.id, m]));
@@ -91,6 +93,15 @@ test('tự gỡ chạm: gần hết chạm, 4 mặt giống nhau, chạy lại k
   const L = kiemHet(a.members, a.sections, a.plates); assert.ok(L.length === 0, `còn ${L.length} chỗ chạm`);
   const lop = lopBuLong(a.members, a.sections, a.plates, a.bolts), mat = new Set(a.members.filter((m) => m.rule === 'face' && !m.xa).map((m) => m.id));
   a.bolts.forEach((b, i) => { if (b.kind === 'member' && mat.has(b.id)) assert.ok(lop[i] >= 2, `bu lông thanh ${b.id}`); });
+  // mối nối thanh cánh đổi tiết diện: 4 cao độ x 4 góc, đủ 2 mặt, đủ bu lông theo bảng tính, kẹp bản nối + thanh cánh + thép góc trong
+  assert.equal(thieuNoi(js.members).length, 16); assert.equal(js.report.plates.warnings.filter((w) => /chưa có mối nối/.test(w)).length, 4); assert.equal(thieuNoi(a.members).length, 0);
+  for (const m of a.members.filter((x) => x.noi)) {
+    const B = a.bolts.map((b, i) => i).filter((i) => a.bolts[i].noi === m.id), P = a.plates.filter((p) => p.noi === m.id && p.kind === 'noi'), duoi = a.members.find((x) => x.id === m.noi.duoi);
+    assert.equal(P.length, 3); assert.ok(Math.abs(P[0].n[0] * P[1].n[0] + P[0].n[1] * P[1].n[1]) < 0.02); assert.ok(B.every((i) => lop[i] === 3), `mối nối ${m.id}: bu lông không kẹp đủ 3 lớp`);
+    for (const x of [m, duoi]) assert.ok(B.filter((i) => a.bolts[i].id === x.id).length >= m.bolt.count);
+    const E = [m.p1d, m.p2d, duoi.p1d, duoi.p2d]; assert.ok(Math.abs(Math.min(...E.slice(0, 2).flatMap((p) => E.slice(2).map((q) => near2(p, q)))) - 0.01) < 5e-4, 'khe 10 mm');
+  }
+  for (const id of new Set(a.members.filter((x) => x.noi).map((x) => x.noi.x + '/' + x.section))) assert.equal(a.members.filter((x) => x.noi && x.noi.x + '/' + x.section === id).length, 4);
   const can = canBuLong(a.members, a.sections, a.plates, a.bolts); assert.ok(can.length === 0, `còn ${can.length} chỗ đầu bu lông cấn`);
   // đầu xà: thanh ngang (dưới) và thanh chéo (trên) kẹp chung một bản mã
   for (const [z, ngang, cheo] of [[39.5, 909, 922], [43.5, 1004, 1017], [47.5, 1099, 1112]]) {

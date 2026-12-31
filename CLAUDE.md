@@ -68,6 +68,10 @@ Người dùng là kỹ sư kết cấu, soát mô hình 3D theo bản vẽ ch�
   riêng bu lông bản mã <= 15 mm; cả nhóm đối xứng dời như nhau; chỉ nhận khi số lỗi quanh đó giảm và không loại nào tăng). `canDau`: đầu thanh vách đặt
   trước né lại bu lông đặt sau. Thân cột đổi độ xiên tại nút: bản mã chỉ bắt vào đoạn thanh cánh áp phẳng với nó. `kiemHet` bỏ qua các đoạn của cùng một thanh liền.
   NC111-32: 849 -> 0 chỗ chạm, 0 chỗ đầu bu lông cấn, không còn bu lông nào kẹp 1 lớp (bài thử giữ mức 0).
+  Mối nối thanh cánh khi đổi tiết diện (`web/dung/noi_canh.js`, người dùng chốt kiểu N122): đoạn dưới kéo qua nút, khe 10 mm phía trên bản mã, 2 bản nối
+  ngoài + 1 thép góc nối trong + tấm đệm bù chiều dày; thông số ở đoạn trên `m.noi` (`noi_tay` = người dùng sửa), chi tiết `kind: 'noi'`, bu lông `kind: 'noi'`.
+  `datNoi` (đầu gỡ chạm) kéo đoạn dưới, `chotNoi` (cuối) tìm vị trí khe thấp nhất không vướng, 4 góc như nhau. `quaNut` / `khoangZ`: tại nút chỉ tính đoạn thật sự đi qua.
+  Bu lông mỗi bên khe >= số trong bảng PDF của đoạn trên, tối thiểu 2 con mỗi cánh. Hai đoạn giữ đúng đường tim sơ đồ nên tấm đệm dày tới 12,5 mm (chưa được chốt).
   Mã JS chuyển từ `src/*.py`; đổi quy tắc hướng cánh / bản mã phải sửa CẢ HAI bên.
   Thanh chéo vách nhiều đoạn (xuyên tâm) là MỘT thanh thẳng: lưng hai nửa cùng một phía (`daoLung` / `dao_lung`), `tuaCanh` dời cả thanh theo
   đường nối hai bu lông đầu (`dauKia`, `keoThang`), không xoay từng nửa.

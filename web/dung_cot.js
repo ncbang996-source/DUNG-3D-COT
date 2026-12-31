@@ -8,6 +8,7 @@ import { muiHo } from './dung/bu_long.js';
 import { banMa, bulongMau, hinhThanh, matCanh2, toaCanh2, diemCanh2, cungMat2, doiCanh2, lapDoi } from './dung/ban_ma.js';
 import { HinhBanMa } from './dung/hinh_ban_ma.js';
 import { JIS } from './dung/tiet_dien.js';
+import { suaNoi, daiNoi, thieuNoi } from './dung/noi_canh.js';
 import * as S from './dung/sua.js';
 import { HTML_NHA } from './dung/nha.js';
 
@@ -60,6 +61,13 @@ $('summary').insertAdjacentHTML('afterend', `
     <div class="muted">Bu lông ở đầu thanh: nhấn vào con bu lông đó trên mô hình để sửa.</div>
     <div class="row"><button id="bmGoc">Về như tự tính</button><button id="bmXoa">Xóa bản mã</button></div>
   </div>
+  <div id="noiForm" hidden>
+    <div id="noiTen"></div>
+    <label>Bu lông mỗi cánh, mỗi bên khe <input type="number" id="noiN" min="2" max="10" step="1"> × <select id="noiD"><option value="16">M16</option><option value="20">M20</option><option value="24">M24</option></select></label>
+    <label>Bản nối ngoài dày <select id="noiT">${[6, 8, 10, 12, 14, 16, 18, 20].map((t) => `<option>${t}</option>`).join('')}</select> mm</label>
+    <label>Giữa khe cách nút <input type="number" id="noiX" step="10"> mm</label>
+    <div class="muted" id="noiGhi"></div>
+  </div>
   <div class="row"><button id="sThem">Thêm thanh</button><select id="sThemSec" aria-label="Tiết diện thanh mới"></select></div>
   <h2>Kiểm tra chạm</h2>
   <label><input type="checkbox" id="cNut"> Tính cả chỗ gặp nhau tại nút, bản mã và đầu bu lông</label>
@@ -74,7 +82,7 @@ $('btnOverride').closest('.row').hidden = true; $('ovCount').hidden = true;
 document.body.insertAdjacentHTML('beforeend', HTML_NHA);
 $('applyGroup').hidden = true; $('resetVar').hidden = true;
 
-let buChon = -1, bm = null;                       // bu lông đang chọn; bản mã đang sửa { k, node, n, members, dong }
+let buChon = -1, bm = null, noi = null;                       // bu lông đang chọn; bản mã đang sửa { k, node, n, members, dong }
 let D = null, goc = new Map(), undo = [], redo = [], them = null;
 const msg = (t, loi = false) => { $('daMsg').textContent = t; $('daMsg').classList.toggle('loi', loi); };
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
@@ -153,7 +161,7 @@ const tenSec = () => [...new Set([...Object.keys(JIS), ...Object.keys(JIS).filte
 function dien(sel, cur) { sel.innerHTML = tenSec().map((n) => `<option${n === cur ? ' selected' : ''}>${n}</option>`).join(''); }
 function themSec() { dien($('sThemSec'), $('sThemSec').value || 'L50X4'); }
 hooks.onSelect = (m) => {
-  xoaNhan(); bm = null; $('bmForm').hidden = $('bmVe').hidden = true; buChon = -1;
+  xoaNhan(); bm = null; noi = null; $('noiForm').hidden = true; $('bmForm').hidden = $('bmVe').hidden = true; buChon = -1;
   $('suaForm').hidden = $('suaPham').hidden = !m; $('suaTrong').hidden = !!m;
   if (!m) return;
   dien($('sSec'), m.section);
@@ -170,6 +178,7 @@ hooks.onSelect = (m) => {
   A.requestRender();
 };
 function ghiDs() {
+  if (noi) { const n = noiDs().length; $('sDs').textContent = n > 1 ? `Sửa ${n} mối nối ở các góc cột` : 'Chỉ sửa mối nối này'; return; }
   if (bm) { const n = S.banMaDoiXung(D.members, D.plates[bm.k], pham(), D.plates).length; $('sDs').textContent = n > 1 ? `Sửa ${n} bản mã giống nhau` : 'Chỉ sửa bản mã này'; if (guong2(D.plates[bm.k])) $('sDs').textContent += '. Hai bên đối xứng: sửa một bên, bên kia theo'; return; }
   const m = chon(); if (m) { const ds = S.doiXung(D.members, m, pham()).map((x) => x.m.id); $('sDs').textContent = ds.length > 1 ? `Sửa ${ds.length} thanh: ${ds.join(', ')}` : 'Chỉ sửa thanh ' + m.id; } }
 $('sPham').addEventListener('change', ghiDs);
@@ -216,6 +225,7 @@ $('bmThem2').addEventListener('click', () => {
 hooks.onBolt = (i) => {
   const b = D.bolts[i];
   if (b.kind === 'member') { A.select(b.id); $('bDau').value = b.dau; buChon = b.stt; veBang(); const r = $('bBang').querySelector('.chon'); if (r) r.scrollIntoView({ block: 'nearest' }); return true; }
+  if (b.kind === 'noi') { A.select(null); A.showPlate(b.bm); moNoi(b.noi); return true; }
   if (b.kind === 'plate_leg') { A.select(null); A.showPlate(b.bm); moBanMa(b.bm, false, b.stt); return true; }
   return false;
 };
@@ -283,7 +293,17 @@ function moBanMa(k, giu, stt = -1) {
   for (const t of [0, 1]) { const l = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(V.slice(t * n, t * n + n)), mat); l.renderOrder = 998; nhan.add(l); }
   A.requestRender();
 }
-hooks.onPlate = (k) => moBanMa(k);
+// ---- mối nối thanh cánh: noi = số thanh đoạn trên
+const noiDs = () => { const m = D.members.find((x) => x.id === noi); return S.doiXung(D.members, m, pham()).map((x) => x.m).filter((x) => x.noi).map((x) => x.id); };
+function moNoi(id) {
+  const m = D.members.find((x) => x.id === id); if (!m || !m.noi) return;
+  xoaNhan(); bm = null; noi = id; $('bmForm').hidden = $('bmVe').hidden = $('suaForm').hidden = $('suaTrong').hidden = true; $('suaPham').hidden = $('noiForm').hidden = false;
+  const o = m.noi; $('noiTen').innerHTML = `<b>Mối nối thanh cánh ${o.duoi} – ${id}</b>${m.noi_tay ? ' · đã sửa tay' : ''}`;
+  $('noiN').value = o.n; $('noiD').value = o.d; $('noiT').value = o.t; $('noiX').value = o.x; $('noiGhi').textContent = `Bản nối dài ${daiNoi(o)} mm, thép góc trong ${o.goc[0]}. Mỗi bên khe có ${2 * o.n} bu lông.`; ghiDs(); A.requestRender();
+}
+for (const [id, k] of [['noiN', 'n'], ['noiD', 'd'], ['noiT', 't'], ['noiX', 'x']]) $(id).addEventListener('change', (e) => { const i = noi, ds = noiDs();
+  sua('Sửa mối nối thanh cánh', (nx) => { const v = kiemSo(e.target, 5000); if (k === 'n' && (!Number.isInteger(v) || v < 2)) throw new Error('Mỗi cánh mỗi bên cần ít nhất 2 bu lông.'); suaNoi(nx.members, ds, { [k]: v }); }); moNoi(i); });
+hooks.onPlate = (k) => { const p = D.plates[k]; if (p.noi) return moNoi(p.noi); noi = null; $('noiForm').hidden = true; moBanMa(k); };
 $('bmDong').addEventListener('click', () => { if (bm) bm.dong = true; $('bmVe').hidden = true; });
 $('bmGon').addEventListener('click', () => datHinh('Bản mã cạnh thẳng', S.gonHinh(hinh2(D.plates[bm.k])).map((q) => q.map((v) => Math.round(v * 10) / 10))));
 for (const id of ['bmX', 'bmY']) $(id).addEventListener('change', () => { try { khung.datDinh(kiemSo($('bmX'), 5000), kiemSo($('bmY'), 5000)); } catch (e) { msg(e.message, true); } });
@@ -345,9 +365,10 @@ $('sCham').addEventListener('click', async () => {
   if (nCan) $('chamMsg').textContent += `${nCan} chỗ đầu bu lông / đai ốc bị cấn. `; else if (caNut) $('chamMsg').textContent += 'Đầu bu lông, đai ốc không cấn. ';
   if (caNut) for (const h of muiHo(D.members, D.sections, D.plates, D.bolts)) L.push({ a: h.dau[0].m.id, mui: [...new Set(h.dau.map((e) => e.m.id))].join(', '), p: h.p });
   const nMui = L.length - nCham - nHo - nCan; if (nMui) $('chamMsg').textContent += `${nMui} mũi xà chưa nối hai mặt bên. `;
+  if (caNut) { const T = thieuNoi(D.members); for (const c of T) L.push({ a: c.tren.id, noi: c.duoi.section, p: c.node }); if (T.length) $('chamMsg').textContent += `${T.length} chỗ thanh cánh đổi tiết diện chưa có mối nối. `; }
   if (L.length) $('chamMsg').textContent += 'Nhấn một dòng để tới chỗ đó.';
   const by = new Map(D.members.map((m) => [m.id, m]));
-  $('chamList').innerHTML = L.map((c, i) => `<li><button data-i="${i}">${c.a} (${by.get(c.a).section}) ${c.mui ? `: mũi xà, thanh ${c.mui} chưa được nối giữa hai mặt bên` : c.can ? `: ${c.i2 !== undefined ? `bu lông M${c.d} chạm bu lông thanh ${D.bolts[c.i2].id}, cách ${Math.round(c.cach)} mm` : `${c.phan} bu lông M${c.d} cấn ${c.b !== undefined ? `thanh ${c.b} (${by.get(c.b).section})` : D.plates[c.bm].kind === 'filler' ? 'tấm đệm' : 'bản mã'}`}, lún ${c.lun} mm` : c.ho ? `: bu lông đầu ${c.ho} chưa bắt vào thép khác` : `– ${c.b ? `${c.b} (${by.get(c.b).section})` : c.bm2 !== undefined ? 'hai bản mã' : 'bản mã'}${c.lun ? `, lún ${c.lun} mm` : ''}`}, cao ${c.p[2].toFixed(2)} m</button></li>`).join('');
+  $('chamList').innerHTML = L.map((c, i) => `<li><button data-i="${i}">${c.a} (${by.get(c.a).section}) ${c.noi ? `: chưa nối với đoạn thanh cánh dưới ${c.noi}` : c.mui ? `: mũi xà, thanh ${c.mui} chưa được nối giữa hai mặt bên` : c.can ? `: ${c.i2 !== undefined ? `bu lông M${c.d} chạm bu lông thanh ${D.bolts[c.i2].id}, cách ${Math.round(c.cach)} mm` : `${c.phan} bu lông M${c.d} cấn ${c.b !== undefined ? `thanh ${c.b} (${by.get(c.b).section})` : D.plates[c.bm].kind === 'filler' ? 'tấm đệm' : D.plates[c.bm].kind === 'noi' ? 'bản nối thanh cánh' : 'bản mã'}`}, lún ${c.lun} mm` : c.ho ? `: bu lông đầu ${c.ho} chưa bắt vào thép khác` : `– ${c.b ? `${c.b} (${by.get(c.b).section})` : c.bm2 !== undefined ? 'hai bản mã' : 'bản mã'}${c.lun ? `, lún ${c.lun} mm` : ''}`}, cao ${c.p[2].toFixed(2)} m</button></li>`).join('');
   $('chamList').onclick = (e) => {
     const b = e.target.closest('button'); if (!b) return;
     const c = L[+b.dataset.i], p = new THREE.Vector3(...c.p);
