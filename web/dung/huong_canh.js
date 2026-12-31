@@ -117,6 +117,9 @@ export function khungThanh(m, body) {        // khung 4 phương án của thanh
   return { u, info, frames };
 }
 
+// đổi chỗ '+' và '-': thanh vách đi xuyên tâm, hai nửa có phía "xa trục" ngược nhau
+const daoLung = (F) => ({ 'in+': F['in-'], 'in-': F['in+'], 'out+': F['out-'], 'out-': F['out+'] });
+
 export function doDich(n, bc, tc) {           // ép sát mặt trong / ngoài cánh thanh cánh
   const o = {};
   for (const v of VARIANTS) o[v] = mul(n, v.startsWith('in') ? bc / 2 - tc : bc / 2);
@@ -267,6 +270,8 @@ export function huongCanh(model, lib) {
       const f = F.get(j);
       if (f.info.rule !== fl.info.rule) {
         f.frames = { ...fl.frames }; f.offs = { ...fl.offs }; f.info = { ...f.info, follows: lead };
+      } else if (f.info.rule === 'plan' && dot(f.frames[v][0], fl.frames[v][0]) < 0) {
+        f.frames = daoLung(f.frames); f.dao = true;      // lưng hai nửa phải cùng một phía
       } else if (chosen.get(j) === v) continue;
       log.chain_unified.push({ id: j, from: chosen.get(j), to: v, lead });
       chosen.set(j, v); placed.set(j, solid(byId.get(j), f, v));
@@ -288,7 +293,7 @@ export function huongCanh(model, lib) {
         backup = { p1: f.p1, p2: f.p2, u: f.u, frames: f.frames };
         f[k] = add(f[k], mul(dv, mm / 1000));
         const kh = khungThanh({ ...m, p1: f.p1, p2: f.p2 }, body);
-        f.u = kh.u; f.frames = kh.frames;
+        f.u = kh.u; f.frames = f.dao ? daoLung(kh.frames) : kh.frames;
         fixed[id] = { end: k, along: cid, dist_mm: mm };
         break;
       }

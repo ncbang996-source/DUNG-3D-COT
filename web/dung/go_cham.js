@@ -241,8 +241,28 @@ function tuaCanh(nx, thr, cua, R, dat) {
   const { members, sections: lib } = nx, K = new Map(members.map((m) => [m.id, khoiThanh(m, lib)])), N = new Map(), lui = []; let n = 0;
   for (const m of members) [m.p1, m.p2].forEach((p, k) => { const q = key(p); N.has(q) || N.set(q, { p, E: [] }); N.get(q).E.push({ m, k }); });
   const buM = new Map(); for (const b of R.bolts) if (b.kind === 'member') { const q = `${b.id}/${b.dau}`; buM.has(q) ? buM.get(q).push(b) : buM.set(q, [b]); }
-  const soiThep = taoSoi([], lib, []), daThan = [];
-  const daCo = [];                                // bu lông đã đặt: { id thanh đỡ, p, d }
+  const soiThep = taoSoi([], lib, []); let daThan = [];
+  // thanh liền nhiều đoạn (thanh chéo xuyên tâm vách): cả thanh là MỘT đường thẳng qua hai bu lông đầu, không xoay từng đoạn quanh nút giữa
+  const chain = chuoi(members, thr), tim = new Map(), dau0 = new Map(members.flatMap((m) => [0, 1].map((k) => [`${m.id}/${k}`, dauVe(m, k)])));
+  const dauKia = (m, k) => {
+    const C = chain.get(m.id); if (!C || C.length < 2 || thr.get(`${m.id}/${1 - k}`) !== 'same') return null;
+    const giua = C.flatMap((x) => [0, 1].filter((i) => thr.get(`${x.id}/${i}`) === 'same').map((i) => key(i ? x.p2 : x.p1)));
+    if (giua.some((q) => N.get(q).E.some((e) => !C.includes(e.m) && thr.get(`${e.m.id}/${e.k}`) !== 'same'))) return null;      // có thanh khác tựa vào nút giữa
+    const ngoai = C.flatMap((x) => [0, 1].filter((i) => thr.get(`${x.id}/${i}`) !== 'same' && !(x === m && i === k)).map((i) => ({ m: x, k: i })));
+    return ngoai.length === 1 ? { ...ngoai[0], C } : null;
+  };
+  const diemTim = (e) => tim.get(`${e.m.id}/${e.k}`) || dauVe(e.m, e.k);
+  const keoThang = (m, k, kia) => {
+    const A = diemTim({ m, k }), B = diemTim(kia), w = unit(sub(B, A)), chieu = (P) => add(A, mul(w, dot(sub(P, A), w)));
+    for (const x of kia.C) {
+      for (const i of [0, 1]) {
+        const laDau = x === m && i === k ? -1 : x === kia.m && i === kia.k ? 1 : 0, T = laDau && tim.get(`${x.id}/${i}`), e0 = (x.bolt?.d_mm === 20 ? 30 : x.bolt?.d_mm === 24 ? 40 : 25) / 1000;
+        datDau(x, i, T ? add(T, mul(w, laDau * e0)) : chieu(dauVe(x, i)));
+      }
+      chinhKhung(x); x.tu_go = true; K.set(x.id, khoiThanh(x, lib));
+    }
+  };
+  let daCo = [];                                // bu lông đã đặt: { id thanh đỡ, p, d }
   for (const { p, E } of N.values()) for (const { m, k } of E) {
     const nm = vach(m) && matVach(m), q = `${m.id}/${k}`;
     if (!nm || !cua.has(m.id) || thr.get(q) === 'same' || !m.bolt || m.bolt.count !== 1 || (m.bl_tay && m.bl_tay[k])) continue;
@@ -250,14 +270,15 @@ function tuaCanh(nx, thr, cua, R, dat) {
     lui.push({ m, k, p, nm, D });
   }
   lui.sort((a, b) => { const f = (e) => huongChuan(e.p, unit(sub(e.k ? e.m.p1 : e.m.p2, e.p))), x = f(a), y = f(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; });
-  for (const { m, k, p, nm, D } of lui) {
-    const s = lib[m.section], e0 = (m.bolt.d_mm === 16 ? 25 : m.bolt.d_mm === 20 ? 30 : 40) / 1000, d = m.bolt.d_mm, Q = dauVe(m, 1 - k), P0 = dauVe(m, k), h0 = dot(sub(P0, p), nm);
+  const dat1 = ({ m, k, p, nm, D }) => {
+    const kia = dauKia(m, k), q0 = `${m.id}/${k}`; daCo = daCo.filter((b) => b.q !== q0); daThan = daThan.filter((b) => b.q !== q0);
+    const s = lib[m.section], e0 = (m.bolt.d_mm === 16 ? 25 : m.bolt.d_mm === 20 ? 30 : 40) / 1000, d = m.bolt.d_mm, Q = kia ? diemTim(kia) : dauVe(m, 1 - k), P0 = kia ? dau0.get(q0) : dauVe(m, k), Q0 = kia ? dau0.get(`${kia.m.id}/${kia.k}`) : Q, h0 = dot(sub(P0, p), nm);
     const gan = members.filter((o) => o !== m && K.get(o.id).some((g) => [0, 1, 2].every((i) => g.lo[i] < p[i] + 0.7 && g.hi[i] > p[i] - 0.7)));
     let soiBu = true; const cho = [], noi = thr.get(`${m.id}/${1 - k}`) === 'same';       // chuỗi chạy liền: không dời ngang nhiều kẻo gãy khúc
     for (const { x, kx } of D) {
       const g = hinhThanh(x), qua = E_qua(x, kx, thr), Pd = kx ? add(g.P2, x.poff2 || [0, 0, 0]) : add(g.P1, x.poff1 || [0, 0, 0]), ux = unit(sub(kx ? x.p1 : x.p2, kx ? x.p2 : x.p1)), G = add(Pd, mul(g.e2, lib[x.section].b / 2000));
       // giao đường tim thanh vách với đường đinh cánh đỡ (trong mặt phẳng thanh vách)
-      const um = unit(sub(Q, P0)), w = cross(nm, ux), den = dot(um, w), t = Math.abs(den) > 0.05 ? dot(sub(G, P0), w) / den : null, s0 = t === null ? null : dot(sub(add(P0, mul(um, t)), G), ux), min = qua ? -Infinity : DAU_DO / 1000;
+      const um = unit(sub(Q0, P0)), w = cross(nm, ux), den = dot(um, w), t = Math.abs(den) > 0.05 ? dot(sub(G, P0), w) / den : null, s0 = t === null ? null : dot(sub(add(P0, mul(um, t)), G), ux), min = qua ? -Infinity : DAU_DO / 1000;
       const goc = s0 === null ? 0 : s0;
       for (let i = 0; i <= TANG_MAX; i += BUOC) for (const dau of i ? [1, -1] : [1]) {
         let y = goc + dau * i / 1000; if (y < min) { if (dau < 0 || goc >= min) continue; y = min + i / 1000; }
@@ -292,10 +313,17 @@ function tuaCanh(nx, thr, cua, R, dat) {
       }
       if (kq) break;
     }
-    if (!kq) continue;
+    if (!kq) return false;
     const cu = dauVe(m, k);
     for (const f of ['p1d', 'p2d', 'length', 'variant', 'frames', 'e1', 'e2', 'cut1', 'cut2']) if (kq.q[f] !== undefined) m[f] = kq.q[f];
-    m.tu_go = true; K.set(m.id, khoiThanh(m, lib)); daCo.push({ id: kq.c.x.id, p: kq.T, d }); { const b = { id: m.id, p: kq.T, axis: nm, nut: nm, d_mm: d }, r = soiThep.kepTu(b, [...K.get(m.id).map((k) => ({ id: m.id, k })), ...K.get(kq.c.x.id).map((k) => ({ id: kq.c.x.id, k }))], 8); if (r) daThan.push(...cacThan({ kep: () => r }, [b])); } dat.set(`${m.id}/${k}`, dist(cu, dauVe(m, k)) * 1000); n++;
+    m.tu_go = true; K.set(m.id, khoiThanh(m, lib)); daCo.push({ id: kq.c.x.id, p: kq.T, d, q: q0 }); tim.set(q0, kq.T); if (kia) keoThang(m, k, kia); { const b = { id: m.id, p: kq.T, axis: nm, nut: nm, d_mm: d }, r = soiThep.kepTu(b, [...K.get(m.id).map((k) => ({ id: m.id, k })), ...K.get(kq.c.x.id).map((k) => ({ id: kq.c.x.id, k }))], 8); if (r) daThan.push(...cacThan({ kep: () => r }, [b]).map((x) => ({ ...x, q: q0 }))); } dat.set(`${m.id}/${k}`, dist(cu, dauVe(m, k)) * 1000); return true;
+  };
+  const xong = new Set(), ma = (e) => `${e.m.id}/${e.k}`;
+  for (const e of lui) {
+    if (xong.has(ma(e))) continue; xong.add(ma(e));
+    const kia = dauKia(e.m, e.k), f = kia && lui.find((x) => x.m === kia.m && x.k === kia.k && !xong.has(ma(x)));
+    if (dat1(e)) n++;
+    if (f) { xong.add(ma(f)); if (dat1(f)) n++; for (const x of [e, f, e, f]) if (tim.has(ma(x))) dat1(x); }      // tìm lại từng đầu theo đường thẳng mới tới khi hai đầu đều vừa
   }
   return n;
 }

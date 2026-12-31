@@ -174,6 +174,10 @@ def frame_leg(m, body):
     return u, e1, e2, {"rule": "leg", "faces": [fx, fy]}
 
 
+def dao_lung(fr):
+    return {"in+": fr["in-"], "in-": fr["in+"], "out+": fr["out-"], "out-": fr["out+"]}
+
+
 def frames_member(m, body):
     """Trả về (u, rule_info, dict variant -> (e1, e2)) cho thanh không phải cánh cột."""
     p1, p2 = np.array(m["p1"]), np.array(m["p2"])
@@ -478,6 +482,10 @@ def solve(model, lib, overrides=None, check_clash=True):
                     frs_all[j][vv] = (e1, e2)
                 frs_all[j]["_offs"] = dict(frs_all[lead]["_offs"])
                 infos_all[j] = {**infos_all[j], "follows": lead}
+            elif infos_all[j]["rule"] == "plan" and np.dot(frs_all[j][v][0], frs_all[lead][v][0]) < 0:
+                # thanh vách đi xuyên tâm: hai nửa có phía "xa trục" ngược nhau -> lưng phải cùng một phía
+                frs_all[j].update(dao_lung(frs_all[j]))
+                infos_all[j] = {**infos_all[j], "dao": True}
             elif result[j]["variant"] == v:
                 continue
             log["chain_unified"].append({"id": j, "from": result[j]["variant"], "to": v, "lead": lead})
@@ -510,6 +518,8 @@ def solve(model, lib, overrides=None, check_clash=True):
                     # dựng lại khung theo trục mới (thanh vách ngang)
                     mm = {**m, "p1": fr["_p1"].tolist(), "p2": fr["_p2"].tolist()}
                     _, _, fr2 = frames_member(mm, body)
+                    if infos_all[mid].get("dao"):
+                        fr2 = dao_lung(fr2)
                     for vv in VARIANTS:
                         fr[vv] = fr2[vv]
                     fixed[mid] = {"end": "p1" if k == "_p1" else "p2", "along": cid,

@@ -146,3 +146,15 @@ test('kiểm đầu bu lông: cấn thanh, cấn bu lông khác, khe có tấm �
   assert.ok(dem([a], [bu(1)], [p]).some((c) => c.bm === 0));                                // bản mã hở 6 mm: đầu bu lông nằm trong khe
   const F = demKhe([a], lib, [p], [bu(1)]); assert.equal(F.length, 1); assert.equal(F[0].t_mm, 6); assert.equal(dem([a], [bu(1)], [p, ...F]).length, 0);
 });
+test('thanh vách nhiều đoạn: hai nửa thẳng hàng, lưng cùng một phía (trước và sau khi gỡ chạm)', () => {
+  const kt = (d, ten) => {
+    const tr = (m) => { const a = m.p1d || m.p1, b = m.p2d || m.p2, v = b.map((x, i) => x - a[i]), l = Math.hypot(...v); return { a, b, u: v.map((x) => x / l) }; }, c = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0), P = d.members.filter((m) => m.rule === 'plan'); let n = 0;
+    P.forEach((a, i) => { for (const b of P.slice(i + 1)) {
+      const k = [a.p1, a.p2].findIndex((p) => near(p, b.p1, 1e-4) || near(p, b.p2, 1e-4)); if (k < 0 || a.section !== b.section) continue;
+      const t = (m) => { const v = m.p2.map((x, j) => x - m.p1[j]), l = Math.hypot(...v); return v.map((x) => x / l); }; if (Math.abs(c(t(a), t(b))) < 0.9999) continue;
+      n++; assert.ok(Math.abs(c(tr(a).u, tr(b).u)) > 0.9999, `${ten}: ${a.id} - ${b.id} gãy khúc`); assert.ok(c(a.e1, b.e1) > 0.999 && c(a.e2, b.e2) > 0.999, `${ten}: ${a.id} - ${b.id} lưng ngược phía`);
+    } });
+    assert.ok(n >= 14, `${n} cặp`);
+  };
+  kt(js, 'dựng'); const g = structuredClone(js); goCham(g); kt(g, 'gỡ chạm');
+});
