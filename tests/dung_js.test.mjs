@@ -157,4 +157,8 @@ test('thanh vách nhiều đoạn: hai nửa thẳng hàng, lưng cùng một ph
     assert.ok(n >= 14, `${n} cặp`);
   };
   kt(js, 'dựng'); const g = structuredClone(js); goCham(g); kt(g, 'gỡ chạm');
+  // giao hai thanh chéo vách: 1 bu lông kẹp đủ 2 thanh, không cấn thép
+  const by = new Map(g.members.map((m) => [m.id, m])), lop = lopBuLong(g.members, g.sections, g.plates, g.bolts), X = g.bolts.map((b, i) => i).filter((i) => g.bolts[i].kind === 'cross' && by.get(g.bolts[i].id).rule === 'plan');
+  assert.equal(X.length, 15); assert.ok(X.every((i) => { const b = g.bolts[i]; return lop[i] >= 2 && Math.abs(b.kep[1] - b.kep[0] - b.t_mm) < 1; }), 'bu lông giao phải kẹp hết 2 cánh + tấm đệm');
+  assert.ok(!canBuLong(g.members, g.sections, g.plates, g.bolts).some((c) => X.includes(c.i) || X.includes(c.i2)));
 });

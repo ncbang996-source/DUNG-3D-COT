@@ -67,7 +67,8 @@ Người dùng là kỹ sư kết cấu, soát mô hình 3D theo bản vẽ ch�
   NC111-32: 849 -> 15 chỗ chạm (lún <= 4 mm), đầu bu lông cấn 225 -> 4 (1,3 mm, vách cao 28,8 m), không còn đầu thanh nào có bu lông 1 lớp.
   Mã JS chuyển từ `src/*.py`; đổi quy tắc hướng cánh / bản mã phải sửa CẢ HAI bên.
   Thanh chéo vách nhiều đoạn (xuyên tâm) là MỘT thanh thẳng: lưng hai nửa cùng một phía (`daoLung` / `dao_lung`), `tuaCanh` dời cả thanh theo
-  đường nối hai bu lông đầu (`dauKia`, `keoThang`), không xoay từng nửa. Đây là chỗ không xoay 90° giống hệt được.
+  đường nối hai bu lông đầu (`dauKia`, `keoThang`), không xoay từng nửa.
+  Chỗ hai thanh chéo vách giao nhau: 1 bu lông + tấm đệm 45x45 dày bằng khe (`giaoVach` trong `ban_ma.js`, người dùng chốt). Thanh chéo xuyên tâm là chỗ không xoay 90° giống hệt được.
   Đóng gói: `cd app && npm install && npm run dong-goi` (cần `makensis`, ~3 phút) -> `app/ban_cai/DungCot3D-Cai-<bản>.exe` (~104 MB,
   không commit vì quá giới hạn 100 MB của GitHub); ra bản mới thì tăng `version` trong `app/package.json`.
   App Claude chặn tải `.exe` và phiên cloud không được tạo Releases: người dùng tải bộ cài ở GitHub Actions (`.github/workflows/dong-goi.yml`,
