@@ -68,6 +68,9 @@ await page.fill('#sBuN', '-2'); await page.locator('#sBuN').press('Tab'); assert
 const leg = await page.evaluate(() => window.__dung.data().members.find((m) => m.type === 'C' && m.p1[0] > 0 && m.p1[1] > 0).id);
 await sel(leg); await page.selectOption('#sSec', 'HL175X12'); await shot('dc_3_canh');
 // xóa, thêm
+// thanh liền: chọn một đoạn thấy cả thanh, đổi tiết diện thì các đoạn đổi theo
+const lien = await page.evaluate(() => { const L = window.__app.hooks.lien; return L(window.__dung.data().members.find((m) => m.rule === 'plan' && L(m.id).length === 2).id).map((m) => m.id); });
+await sel(lien[0]); assert.match(await txt('#iTable'), new RegExp(`Thanh liền.*đoạn ${lien.join(' \\+ ')}`)); await page.selectOption('#sPham', 'mot'); await page.selectOption('#sSec', 'L90X7'); assert.equal((await M(lien[1])).section, 'L90X7'); await page.selectOption('#sPham', 'xoay');
 await sel(600); await page.selectOption('#sPham', 'mot'); await page.click('#sXoa');
 assert.equal(await M(600), undefined); assert.equal(await page.evaluate(() => window.__app.meshes.size), 663);
 const nu = await page.evaluate(() => window.__dung.undoCount());

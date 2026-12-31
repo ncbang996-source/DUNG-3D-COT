@@ -45,7 +45,7 @@ function lopKep(b, gan, kheMax, san, dem = false) {
   return { lo, hi, n: kep.filter((l) => !l.x.dem).length, lop: kep, khoi: new Set(kep.map((l) => l.x)) };
 }
 // Số lớp thép áp sát nhau (khe <= 3 mm) mà mỗi bu lông kẹp, kể từ thanh của nó: 1 lớp = bắt vào khoảng không
-export function lopBuLong(members, lib, plates, bolts, kheMax = 3) { const g = moiKhoi(members, lib, plates); return bolts.map((b) => { const r = lopKep(b, g(b.p), kheMax); return r ? r.n : 0; }); }
+export function lopBuLong(members, lib, plates, bolts, kheMax = 3) { const g = moiKhoi(members, lib, plates); return bolts.map((b) => { if (b.kind === 'lo') return 9; const r = lopKep(b, g(b.p), kheMax); return r ? r.n : 0; }); }
 
 // Khe 1,5 - 12 mm giữa bản mã và thép cùng bu lông: tấm đệm dày đúng bằng khe
 export function demKhe(members, lib, plates, bolts) {
@@ -86,7 +86,7 @@ export function taoSoi(members, lib, plates) {
       return m;
     } };
 }
-export function cacThan(soi, bolts) { return bolts.map((b) => { const r = soi.kep(b); return r && { b, r, ...than(b, r) }; }).filter(Boolean); }
+export function cacThan(soi, bolts) { return bolts.map((b) => { if (b.kind === 'lo') return null; const r = soi.kep(b); return r && { b, r, ...than(b, r) }; }).filter(Boolean); }
 
 // Mũi xà: thanh của các mặt bên khác nhau gặp nhau tại nút không có thanh cánh mà chưa có bu lông / bản mã nào nối chúng lại
 export function muiHo(members, lib, plates, bolts) {
@@ -106,6 +106,7 @@ export function muiHo(members, lib, plates, bolts) {
 export function canBuLong(members, lib, plates, bolts) {
   const g = moiKhoi(members, lib, plates), out = [], C = [];
   bolts.forEach((b, i) => {
+    if (b.kind === 'lo') return;
     const gan = g(b.p), r = lopKep(b, gan, 3); if (!r) return;
     const d = b.d_mm, { dau, oc, duoi } = than(b, r), T = new Map();
     for (const x of gan) { if (r.khoi.has(x)) continue;

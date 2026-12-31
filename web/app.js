@@ -83,7 +83,7 @@ new ResizeObserver(resize).observe(view);
 let DATA, members, byId, sections;
 const meshes = new Map();       // id -> mesh
 // Chế độ dựng/sửa (web/dung_cot.js) gắn vào đây; app xem thường để trống
-const hooks = { setVariant: null, onSelect: null, pick: null, fbLuu: null, onPlate: null, onBolt: null };
+const hooks = { setVariant: null, onSelect: null, pick: null, fbLuu: null, onPlate: null, onBolt: null, lien: null };       // lien(id): các đoạn của cùng một thanh liền
 const state = { colorBy: 'section', selected: null, fSection: '', fType: '', fGroup: '', ghost: true };
 
 function frameOf(m, v) {
@@ -279,12 +279,13 @@ function passes(m) {
 }
 
 function refreshMaterials() {
+  const sang = new Set(state.selected && hooks.lien ? hooks.lien(state.selected).map((m) => m.id) : []);
   for (const m of members) {
     const mesh = meshes.get(m.id);
     const ok = passes(m);
     mesh.visible = ok || state.ghost;
     mesh.userData.pickable = ok;
-    mesh.material = state.selected === m.id ? selMat : material(colorOf(m), !ok);
+    mesh.material = state.selected === m.id || sang.has(m.id) ? selMat : material(colorOf(m), !ok);
   }
   for (const o of memLabelGroup.children) o.visible = passes(byId.get(o.userData.id));
   renderLegend();
@@ -425,12 +426,13 @@ function varText(m, v) {
 function showInfo(m) {
   $('info').hidden = !m;
   if (!m) return;
-  const s = sections[m.section];
+  const s = sections[m.section], doan = hooks.lien ? hooks.lien(m.id) : [m];
   $('info').querySelector('h2').firstChild.textContent = 'Thanh ';
   $('iId').textContent = m.id;
   const rows = [
+    ...(doan.length > 1 ? [['Thanh liền', `một thanh dài ${fmt(doan.reduce((a, o) => a + o.length, 0), 3)} m, không cắt tại nút giữa (đoạn ${doan.map((o) => o.id).join(' + ')} trong sơ đồ)`]] : []),
     ['Nhóm', m.group], ['Tiết diện', `${m.section} (JIS G3192 ${s.b}×${s.b}×${s.t})`], ['Type', m.type],
-    ['Chiều dài', fmt(m.length, 3) + ' m'], ['A', fmt(m.A_cm2) + ' cm²'], ['Khối lượng', fmt(massOf(m), 1) + ' kg'],
+    [doan.length > 1 ? 'Dài đoạn này' : 'Chiều dài', fmt(m.length, 3) + ' m'], ['A', fmt(m.A_cm2) + ' cm²'], ['Khối lượng', fmt(massOf(m), 1) + ' kg'],
     ['Bu lông', boltText(m)], ['Nút', `${m.node1 ?? '?'} → ${m.node2 ?? '?'}`],
     ['Quy tắc', m.rule === 'leg' ? 'Thanh cánh (lưng ra ngoài góc)' :
       m.rule === 'face' ? `Trên mặt cột ${m.face}` + (m.x_pair ? ' · cặp chữ X' : '') +
@@ -459,7 +461,7 @@ function showPlate(k) {
   $('iId').textContent = '';
   $('info').querySelector('h2').firstChild.textContent = 'Bản mã ';
   const rows = [
-    ['Loại', pl.thep_goc ? 'Thép góc nối thanh cánh' : pl.kind === 'noi' ? 'Bản nối ngoài thanh cánh' : pl.kind === 'filler' ? 'Tấm đệm' : pl.on_leg ? 'Bản mã áp cánh thanh cánh' : 'Bản mã'],
+    ['Loại', pl.kind === 'de' ? (pl.t_mm >= 30 ? 'Bản đế (sơ bộ)' : 'Sườn chân cột (sơ bộ)') : pl.chan ? 'Sườn chân cột (sơ bộ)' : pl.thep_goc ? 'Thép góc nối thanh cánh' : pl.kind === 'noi' ? 'Bản nối ngoài thanh cánh' : pl.kind === 'filler' ? 'Tấm đệm' : pl.on_leg ? 'Bản mã áp cánh thanh cánh' : 'Bản mã'],
     ['Lý do', pl.reason || ''],
     ...(pl.leg_bolts ? [[pl.canh2 ? 'Bu lông' : 'Bu lông bắt thanh cánh', `${pl.leg_bolts} × M${pl.d_max_mm}`]] : []),
     ['Chiều dày', (pl.thep_goc ? pl.thep_goc.day : pl.t_mm) + ' mm'], ['Diện tích', fmt(pl.area_m2 * 1e4, 0) + ' cm²'],
@@ -874,14 +876,14 @@ function stats() {
   const by = {};
   for (const m of members) {
     const s = (by[m.section] ??= { count: 0, len: 0, mass: 0, A: m.A_cm2, b: sections[m.section].b });
-    s.count++; s.len += m.length; s.mass += massOf(m);
+    if (!hooks.lien || hooks.lien(m.id)[0].id === m.id) s.count++; s.len += m.length; s.mass += massOf(m);
   }
   return Object.entries(by).sort((a, b) => a[1].b - b[1].b || a[0].localeCompare(b[0]));
 }
 function platesStats() {
   const P = DATA.plates || [], B = DATA.bolts || [];
   const byT = {};
-  for (const p of P) { const key = p.thep_goc ? 'Thép góc nối ' + p.thep_goc.ten : (p.kind === 'filler' ? 'Tấm đệm ' : p.kind === 'noi' ? 'Bản nối ' : 'Bản mã ') + p.t_mm; const s = (byT[key] ??= { n: 0, a: 0, m: 0 }); s.n++; s.a += p.area_m2; s.m += p.mass_kg; }
+  for (const p of P) { const key = p.thep_goc ? 'Thép góc nối ' + p.thep_goc.ten : (p.kind === 'filler' ? 'Tấm đệm ' : p.kind === 'noi' ? 'Bản nối ' : p.kind === 'de' && p.t_mm >= 30 ? 'Bản đế ' : p.kind === 'de' || p.chan ? 'Sườn chân cột ' : 'Bản mã ') + p.t_mm; const s = (byT[key] ??= { n: 0, a: 0, m: 0 }); s.n++; s.a += p.area_m2; s.m += p.mass_kg; }
   const byD = {};
   for (const b of B) { const k = b.kind === 'lo' ? 'Lỗ Ø' + (b.hole_mm || b.d_mm + 2) : 'M' + b.d_mm; byD[k] = (byD[k] || 0) + 1; }
   const pm = P.reduce((a, p) => a + p.mass_kg, 0);

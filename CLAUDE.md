@@ -76,6 +76,11 @@ Người dùng là kỹ sư kết cấu, soát mô hình 3D theo bản vẽ ch�
   Thanh chéo vách nhiều đoạn (xuyên tâm) là MỘT thanh thẳng: lưng hai nửa cùng một phía (`daoLung` / `dao_lung`), `tuaCanh` dời cả thanh theo
   đường nối hai bu lông đầu (`dauKia`, `keoThang`), không xoay từng nửa.
   Chỗ hai thanh chéo vách giao nhau: 1 bu lông + tấm đệm 45x45 dày bằng khe (`giaoVach` trong `ban_ma.js`, người dùng chốt). Thanh chéo xuyên tâm là chỗ không xoay 90° giống hệt được.
+  Chân cột sơ bộ (`web/dung/chan_cot.js`, người dùng yêu cầu "sơ bộ"): thanh cánh bắt đầu ở cao độ ~0 -> bản đế 450x450x40 + 4 lỗ neo Ø64 + 3 sườn d12 theo DT-02 của N122,
+  bu lông = bảng PDF chia đôi 2 cánh so le, thanh xiên lùi ra bắt vào sườn (`luiChan`). Phần `kind: 'de'` (bản đế, sườn 2) tính tự động, chưa sửa tay được; sườn 1, 3 là gusset `chan`.
+  Giao chữ X có thanh ngang: bản mã giữa kiểu 312 (`giua_x`), đầu thanh ngang cách tâm `GIUA_X`, thanh vách PHẢI bắt lên cánh thanh ngang (người dùng chốt), `khoa` giữ yên đầu thanh ngang đang đỡ.
+  Bản mã nút thanh cánh rộng ~1,7 b, dày >= 8 khi thanh cánh b >= 100 (`noi_rong`; `gon` = thu lại vì vướng). `dauTrong` = đầu thanh không có bu lông (phải = 0).
+  Thanh nhiều đoạn chạy liền = MỘT thanh trên app (`thanhLien`, `hooks.lien`, `caThanh`): chọn, đổi tiết diện, lật, xóa cả thanh.
   Đóng gói: `cd app && npm install && npm run dong-goi` (cần `makensis`, ~3 phút) -> `app/ban_cai/DungCot3D-Cai-<bản>.exe` (~104 MB,
   không commit vì quá giới hạn 100 MB của GitHub); ra bản mới thì tăng `version` trong `app/package.json`.
   App Claude chặn tải `.exe` và phiên cloud không được tạo Releases: người dùng tải bộ cài ở GitHub Actions (`.github/workflows/dong-goi.yml`,
