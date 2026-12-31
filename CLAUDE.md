@@ -61,6 +61,7 @@ Người dùng là kỹ sư kết cấu, soát mô hình 3D theo bản vẽ ch�
   (`tamBe` / `beVach` trong `ban_ma.js`, 2 phần `be.phan` = 'thanh' | 'do'), thanh đánh dấu `m.cheo`. Đây là đề xuất, chưa được người dùng chốt.
   Bản mã trên CÁNH CÒN LẠI (nằm ngang trên cánh ngang biên xà / thanh ngang): mục `bm_tay` có `canh2: true`, bu lông ghi rõ từng thanh; `cungMat2` / `matCanh2` (`ban_ma.js`),
   `datCanh2` tìm chỗ bu lông, nút "Trên cánh còn lại". Mũi xà chưa nối hai mặt bên (`muiHo`): gỡ chạm tự thêm bản mã ngang (`muiXa`, người dùng chốt kiểu a).
+  Bản mã ngang nối 2 thanh đối xứng: sửa bu lông / hình một bên thì bên kia tự theo (`doiCanh2`, `lapDoi`), trừ khi chọn "Chỉ chỗ này".
   Người dùng chốt: 4 MẶT CỘT PHẢI GIỐNG NHAU (xoay 90°: thanh, bản mã, bu lông), chỉ khác ở chỗ lắp xà -> `deuBanMa` lấy bản mã của một góc cột làm mẫu, xoay sang các góc kia.
   NC111-32: 849 -> 15 chỗ chạm (lún <= 4 mm), đầu bu lông cấn 225 -> 4 (1,3 mm, vách cao 28,8 m), không còn đầu thanh nào có bu lông 1 lớp.
   Mã JS chuyển từ `src/*.py`; đổi quy tắc hướng cánh / bản mã phải sửa CẢ HAI bên.

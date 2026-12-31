@@ -5,7 +5,7 @@ import { docPdf } from './dung/doc_pdf.js';
 import { dung, kiemCham, thanhMoi } from './dung/dung.js';
 import { goCham, kiemHet, lopBuLong, canBuLong, datCanh2 } from './dung/go_cham.js';
 import { muiHo } from './dung/bu_long.js';
-import { banMa, bulongMau, hinhThanh, matCanh2, toaCanh2, diemCanh2, cungMat2 } from './dung/ban_ma.js';
+import { banMa, bulongMau, hinhThanh, matCanh2, toaCanh2, diemCanh2, cungMat2, doiCanh2, lapDoi } from './dung/ban_ma.js';
 import { HinhBanMa } from './dung/hinh_ban_ma.js';
 import { JIS } from './dung/tiet_dien.js';
 import * as S from './dung/sua.js';
@@ -170,7 +170,7 @@ hooks.onSelect = (m) => {
   A.requestRender();
 };
 function ghiDs() {
-  if (bm) { const n = S.banMaDoiXung(D.members, D.plates[bm.k], pham(), D.plates).length; $('sDs').textContent = n > 1 ? `Sửa ${n} bản mã giống nhau` : 'Chỉ sửa bản mã này'; return; }
+  if (bm) { const n = S.banMaDoiXung(D.members, D.plates[bm.k], pham(), D.plates).length; $('sDs').textContent = n > 1 ? `Sửa ${n} bản mã giống nhau` : 'Chỉ sửa bản mã này'; if (guong2(D.plates[bm.k])) $('sDs').textContent += '. Hai bên đối xứng: sửa một bên, bên kia theo'; return; }
   const m = chon(); if (m) { const ds = S.doiXung(D.members, m, pham()).map((x) => x.m.id); $('sDs').textContent = ds.length > 1 ? `Sửa ${ds.length} thanh: ${ds.join(', ')}` : 'Chỉ sửa thanh ' + m.id; } }
 $('sPham').addEventListener('change', ghiDs);
 
@@ -240,7 +240,16 @@ function suaBm(ten, fn) {                        // fn(bản mã) -> phần sử
   sua(ten, (nx) => { const v = fn(p); if (v === false) return false; if (!S.datBanMa(nx, p, pham(), v)) throw new Error('Không tìm lại được các thanh của bản mã này.'); });
   return D !== cu;
 }
-const datHinh = (ten, P) => suaBm(ten, (p) => ({ hinh: P.map((q) => ra3(p, q)) }));
+// bản mã ngang nối 2 thanh đối xứng: sửa một bên thì bên kia theo, trừ khi chọn "Chỉ chỗ này"
+const guong2 = (p) => (pham() === 'mot' ? null : doiCanh2(D.members, D.sections, p));
+function hinhDoi(p, P) {
+  const G = guong2(p); if (!G) return P;
+  const cu = hinh2(p), g2 = [ch(G.g, p.a1), ch(G.g, p.a2)], co = (L, q) => L.some((x) => Math.hypot(x[0] - q[0], x[1] - q[1]) < 0.05), ben = (q) => q[0] * g2[0] + q[1] * g2[1];
+  const doi = P.filter((q) => !co(cu, q)), b = (doi.length ? doi : cu.filter((q) => !co(P, q))).map(ben).sort((x, y) => Math.abs(y) - Math.abs(x))[0];
+  if (b === undefined) return P;
+  const Q = lapDoi(P, g2, b < 0 ? -1 : 1); return Q && !S.tuCat(Q) ? Q : P;
+}
+const datHinh = (ten, P0) => suaBm(ten, (p) => ({ hinh: hinhDoi(p, P0) .map((q) => ra3(p, q)) }));
 function trucCanh(p) {                           // hệ trục bu lông bắt thanh cánh: dọc thanh cánh (lên), ngang
   const b = D.bolts.find((x) => x.kind === 'plate_leg' && x.bm === bm.k), leg = D.members.find((m) => m.rule === 'leg' && (b ? m.id === b.id : [m.p1, m.p2].some((q) => Math.hypot(...tr(q, p.node)) < 1e-4)));
   let u = tr(leg.p2, leg.p1); u = nh(u, (u[2] < 0 ? -1 : 1) / Math.hypot(...u));
@@ -282,7 +291,9 @@ $('bmXoaD').addEventListener('click', () => khung.xoaDinh());
 $('bmT').addEventListener('change', (e) => suaBm(`Bản mã dày ${e.target.value} mm`, () => ({ t_mm: +e.target.value })));
 $('bmGoc').addEventListener('click', () => suaBm('Bản mã về như tự tính', () => null));
 $('bmXoa').addEventListener('click', () => suaBm('Xóa bản mã', () => ({ xoa: true })));
-function suaCanh(ten, fn) { suaBm(ten, (p) => { if (p.canh2) { const L = buCanh(p); fn(L, p); return { bu: L.map((b) => ({ v: tr(diemCanh2(matCua(p, b.id), b.doc, b.ngang), p.node), d: b.d, id: b.id })) }; } const { u, w } = trucCanh(p), L = buCanh(p); fn(L); return { bu: L.map((b) => ({ v: vm(nh(u, b.doc / 1000), nh(w, b.ngang / 1000)), d: b.d, id: b.id })) }; }); }
+function suaCanh(ten, fn) { suaBm(ten, (p) => { if (p.canh2) { const L = buCanh(p), G = guong2(p), cua = (id) => JSON.stringify(L.filter((b) => b.id === id)), cu = new Map(p.members.map((i) => [i, cua(i)])); fn(L, p);
+  const s = G && p.members.find((i) => cua(i) !== cu.get(i)); if (s) { const k = G.kia(s), M = L.filter((b) => b.id === s).map((b) => ({ ...b, id: k })); for (let i = L.length - 1; i >= 0; i--) if (L[i].id === k) L.splice(i, 1); L.push(...M); L.sort((a, b) => a.id - b.id); }
+  return { bu: L.map((b) => ({ v: tr(diemCanh2(matCua(p, b.id), b.doc, b.ngang), p.node), d: b.d, id: b.id })) }; } const { u, w } = trucCanh(p), L = buCanh(p); fn(L); return { bu: L.map((b) => ({ v: vm(nh(u, b.doc / 1000), nh(w, b.ngang / 1000)), d: b.d, id: b.id })) }; }); }
 $('bmBang').addEventListener('change', (e) => { const i = +e.target.closest('tr').dataset.i; suaCanh(`Sửa bu lông thanh cánh ${i + 1}`, (L) => { L[i][e.target.dataset.c] = kiemSo(e.target, 2000); }); });
 $('bmBang').addEventListener('click', (e) => { if (e.target.dataset.x === undefined) return; const i = +e.target.closest('tr').dataset.i; suaCanh(`Xóa bu lông thanh cánh ${i + 1}`, (L) => { L.splice(i, 1); }); });
 $('bmBuThem').addEventListener('click', () => suaCanh('Thêm bu lông bản mã', (L, p) => { if (p) { const id = +$('bmBuThanh').value, c = L.filter((b) => b.id === id).reduce((a, b) => (!a || b.doc > a.doc ? b : a), null); L.push(c ? { ...c, doc: c.doc + ({ 16: 50, 20: 60, 24: 70 })[c.d] } : { doc: 60, ngang: 0, d: 16, id }); return; } const c = L.reduce((a, b) => (!a || b.doc > a.doc ? b : a), null); L.push(c ? { ...c, doc: c.doc + ({ 16: 50, 20: 60, 24: 70 })[c.d] } : { doc: 0, ngang: 0, d: 16 }); }));

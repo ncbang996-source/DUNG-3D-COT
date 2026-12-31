@@ -57,6 +57,23 @@ export function mepCanh2(m, k, lib, doc, ngang) {
   const s = lib[m.section], c = m[`cut${k + 1}`] ? (m[`cut${k + 1}`].flange === 'out' ? m[`cut${k + 1}`] : null) : m[`chamfer${k + 1}`] ? { a: s.b - s.t - s.r1, b: s.b - s.t - s.r1 } : null, L = 5000;
   return cachMep([doc, s.b / 2 + ngang], c ? [[0, 0], [L, 0], [L, s.b], [c.b, s.b], [0, s.b - c.a]] : [[0, 0], [L, 0], [L, s.b], [0, s.b]]);
 }
+// Bản mã trên cánh còn lại nối 2 thanh đối xứng nhau qua mặt phẳng đứng giữa chúng: { kia(id) = thanh đối diện, soi(v) = ảnh gương của vectơ từ nút }, hoặc null
+export function doiCanh2(members, lib, p) {
+  if (!p.canh2 || p.members.length !== 2) return null;
+  const T = p.members.map((i) => members.find((m) => m.id === i)); if (T[0].section !== T[1].section) return null;
+  const F = T.map((m) => matCanh2(m, key(m.p1) === p.nut ? 0 : 1, lib)), hieu = sub(F[0].dv, F[1].dv); if (len(hieu) < 1e-3) return null;
+  const g = unit(hieu), soi = (v) => sub(v, mul(g, 2 * dot(v, g)));
+  if (![[50, 0], [50, 10], [200, 0]].every(([x, y]) => len(sub(soi(sub(diemCanh2(F[0], x, y), p.node)), sub(diemCanh2(F[1], x, y), p.node))) < 2e-3)) return null;
+  return { g, soi, kia: (id) => p.members.find((i) => i !== id) };
+}
+// Hình đối xứng: giữ nửa bên phía `ben` (+1 / -1 theo pháp tuyến g) rồi lật sang bên kia. P: đa giác 2D, g2: g trong hệ trục của P
+export function lapDoi(P, g2, ben) {
+  const l = Math.hypot(...g2), g = [ben * g2[0] / l, ben * g2[1] / l], f = (q) => q[0] * g[0] + q[1] * g[1], N = catNua(P, f), i0 = N.findIndex((q, i) => Math.abs(f(q)) < 1e-3 && Math.abs(f(N[(i + 1) % N.length])) < 1e-3);
+  if (N.length < 3 || i0 < 0) return null;
+  const V = [...N.slice(i0 + 1), ...N.slice(0, i0 + 1)], lat = (q) => { const c = 2 * f(q); return [q[0] - c * g[0], q[1] - c * g[1]]; };      // V[0] và V cuối nằm trên trục
+  const Q = [...V, ...V.slice(1, -1).reverse().map(lat)], n = Q.length;
+  return Q.filter((q, i) => { if (i && i !== V.length - 1) return true; const a = Q[(i + n - 1) % n], b = Q[(i + 1) % n]; return Math.abs((q[0] - a[0]) * (b[1] - a[1]) - (q[1] - a[1]) * (b[0] - a[0])) / (Math.hypot(b[0] - a[0], b[1] - a[1]) || 1) > 0.05; });      // bỏ điểm trên trục nếu cạnh thẳng
+}
 // Các đầu thanh tại nút của đầu (m, k) có cánh còn lại nằm cùng một mặt phẳng với nó
 export function cungMat2(members, lib, m, k) {
   const nk = key(k ? m.p2 : m.p1), f = matCanh2(m, k, lib);
