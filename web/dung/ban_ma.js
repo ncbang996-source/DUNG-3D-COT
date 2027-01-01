@@ -3,7 +3,7 @@ import { demKhe, ghiKep } from './bu_long.js';
 import { dungNoi, thieuNoi, quaNut, khoangZ } from './noi_canh.js';
 import { chanCot, khungMat, buChan, baoSuon, dungDe, DE } from './chan_cot.js';
 import { add, sub, mul, neg, dot, cross, len, unit, dist, key, axis, round, roundV } from './vec.js';
-import { isLeg } from './huong_canh.js';
+import { isLeg, lungC, mepC, giuaC } from './huong_canh.js';
 
 const SERIES = [6, 8, 10, 12, 14, 16], MAIN = new Set(['X', 'XĐ', 'XAD', 'XAT', 'XCS']);
 const END = { brace: { 16: 25, 20: 30, 24: 40 }, main: { 16: 35, 20: 45, 24: 50 } };
@@ -220,7 +220,7 @@ export function banMa(members, lib, tay = [], opt = {}) {
         dich();
         const lg = legAt(nk), ls = lib[lg.section], ul = axis(lg);
         const back = Math.abs(dot(lg.e2, nref)) >= Math.abs(dot(lg.e1, nref)) ? neg(lg.e2) : neg(lg.e1);
-        let gp = add(g[0].node, mul(back, ls.b / 2000));
+        let gp = add(g[0].node, mul(back, lungC(lg, lib) / 1000));
         gp = add(gp, mul(nref, dot(sub(origin, gp), nref)));
         nLeg = o && o.bu ? o.bu.length : Math.max(3, ...g.map((e) => e.count));
         for (let i = 0; i < nLeg; i++) {
@@ -279,7 +279,7 @@ export function banMa(members, lib, tay = [], opt = {}) {
     if (lgs.length) for (const c of cum) {
       if (songSong(c.N) || !c.g.every((e) => byId.get(e.id).xa) || (gan.get(c) && gan.get(c).xoa)) continue;
       const a = cum.filter((q) => q !== c && !q.kem && songSong(q.N) && dot(q.N, c.N) > 0.75 && !q.g.every((e) => byId.get(e.id).xa) && !(gan.get(q) && gan.get(q).xoa)).sort((x, y) => dot(y.N, c.N) - dot(x.N, c.N))[0]; if (!a) continue;
-      const lb = Math.max(...lgs.map((l) => lib[l.section].b / 2)) / 1000, ra = neg(huongCanh(lgs, node, a.N)), goc = add(node, add(mul(a.N, lb), mul(ra, lb))), truc = unit(cross(a.N, c.N));
+      const lb = Math.max(...lgs.map((l) => lungC(l, lib))) / 1000, ra = neg(huongCanh(lgs, node, a.N)), goc = add(node, add(mul(a.N, lb), mul(ra, lb))), truc = unit(cross(a.N, c.N));
       let ta = unit(cross(truc, a.N)), tb = unit(cross(truc, c.N)); if (dot(ta, ra) < 0) { ta = neg(ta); tb = neg(tb); }
       if (!c.g.every((e) => dot(sub(e.bolts[0], goc), tb) > 0)) continue;                    // xà phải ở phía lưng thanh cánh
       const t = SERIES.find((x) => x >= Math.min(...a.g.map((e) => e.t), ...c.g.map((e) => e.t)) - 1e-9) ?? 6, tay_t = [gan.get(a), gan.get(c)].map((o) => o && o.t_mm).find(Boolean);
@@ -293,15 +293,15 @@ export function banMa(members, lib, tay = [], opt = {}) {
       if (c.chinh && !c.chinh.pts) continue;
       const canhE = (e) => { const z = e.bolts[0][2]; return lgs.filter((l) => z >= khoangZ(l)[0] - 1e-3 && z <= khoangZ(l)[1] + 1e-3); };
       if (o ? o.xoa : !(c.be || de || giuaX || many || (onLeg && g.length >= 2))) {      // không có bản mã: ép sát thẳng vào đoạn thanh cánh có bu lông
-        if (onLeg) for (const e of g) { const m = byId.get(e.id), c = canhE(e); if (!c.length || m.xa) continue; const l = lib[c[0].section], dl = (l.b / 2 - (m.variant.startsWith('in') ? l.t : 0)) / 1000 - dot(sub(e.P, node), N); if (Math.abs(dl) > 2e-4 && Math.abs(dl) < 0.016) shift.set(`${e.id}/${e.end}`, mul(N, dl)); }
+        if (onLeg) for (const e of g) { const m = byId.get(e.id), c = canhE(e); if (!c.length || m.xa) continue; const l = lib[c[0].section], dl = (lungC(c[0], lib) - (m.variant.startsWith('in') ? l.t : 0)) / 1000 - dot(sub(e.P, node), N); if (Math.abs(dl) > 2e-4 && Math.abs(dl) < 0.016) shift.set(`${e.id}/${e.end}`, mul(N, dl)); }
         continue;
       }
       const trong = (e) => byId.get(e.id).variant.startsWith('in'), sau = (p) => dot(sub(p, node), N);
       const tmin = Math.min(...g.map((e) => e.t)); let tp = (o && o.t_mm) || (SERIES.find((t) => t >= tmin - 1e-9) ?? 6), mat; if (c.be) tp = c.be.t; else if (onLeg && !(o && o.t_mm)) tp = de ? DE.suon : Math.max(lgs.some((l) => lib[l.section].b >= 100) ? DAY_NUT : 0, tp);      // như N122: bản mã nút thanh cánh (HL / L100 trở lên) dày 8 trở lên
       // cột đổi cỡ thanh cánh tại nút: thanh trong áp đúng đoạn thanh cánh có bu lông của nó
-      const liE = (e) => { const z = e.bolts[0][2], c = lgs.filter((l) => z >= khoangZ(l)[0] - 1e-3 && z <= khoangZ(l)[1] + 1e-3); return c.length ? Math.max(...c.map((l) => lib[l.section].b / 2 - lib[l.section].t)) / 1000 : Math.min(...lgs.map((l) => lib[l.section].b / 2 - lib[l.section].t)) / 1000; };
+      const liE = (e) => { const z = e.bolts[0][2], c = lgs.filter((l) => z >= khoangZ(l)[0] - 1e-3 && z <= khoangZ(l)[1] + 1e-3); return c.length ? Math.max(...c.map((l) => lungC(l, lib) - lib[l.section].t)) / 1000 : Math.min(...lgs.map((l) => lungC(l, lib) - lib[l.section].t)) / 1000; };
       if (onLeg) {
-        const lb = Math.max(...lgs.map((l) => lib[l.section].b / 2)) / 1000;
+        const lb = Math.max(...lgs.map((l) => lungC(l, lib))) / 1000;
         mat = lb;
         for (const e of g) shift.set(`${e.id}/${e.end}`, mul(N, ((de || byId.get(e.id).xa) && trong(e) ? lb : trong(e) ? liE(e) : lb + tp / 1000) - sau(e.P)));
       } else if (c.chinh) {
@@ -319,7 +319,7 @@ export function banMa(members, lib, tay = [], opt = {}) {
       const dmax = Math.max(...[...g, ...(c.kem || c.chinh || { g: [] }).g].map((e) => e.dmm)), lo = g.flatMap((e) => e.bolts.map((p, i) => ({ p, d: e.ds ? e.ds[i] : e.dmm, id: e.id }))), pts = lo.map((b) => b.p), bu = [];
       const B = o && o.bu ? o.bu.map((b) => ({ ...b, p: add(node, b.v) })) : [];
       if (de && !(o && o.bu)) for (const b of buChan(de, kd)) B.push({ id: de.l.id, d: b.d, p: kd.diem(b.s, b.z) });
-      else if (onLeg && !(o && o.bu)) { const lg = legAt(nk), ul = axis(lg); for (let i = 0; i < 3; i++) B.push({ id: lg.id, d: dmax, p: add(node, mul(ul, (i - 1) * kcBu(dmax) / 1000)) }); }
+      else if (onLeg && !(o && o.bu)) { const lg = legAt(nk), ul = axis(lg), tim = add(node, mul(huongCanh([lg], node, N), giuaC(lg, lib) / 1000)); for (let i = 0; i < 3; i++) B.push({ id: lg.id, d: dmax, p: add(tim, mul(ul, (i - 1) * kcBu(dmax) / 1000)) }); }
       B.forEach((b, i) => {
         const h = byId.get(b.id) || lgs[0]; if (!h) return;
         const p = add(b.p, mul(N, mat - sau(b.p)));
@@ -331,7 +331,7 @@ export function banMa(members, lib, tay = [], opt = {}) {
       if (!c.be && !de && opt.sat) {
         if (giuaX) for (const s of [-1, 1]) pts.push(add(node, mul(a2, s * (CAO_X / 2000 - r))));      // bản mã giữa kiểu 312 của N122, cao tối thiểu 140
         else if (onLeg && !(o && o.gon)) for (const e of g) { const m = byId.get(e.id); if (m.xa) continue; const hu = huongCanh(lgs, node, N), dv = e.end ? neg(axis(m)) : axis(m), v = dot(dv, hu); if (v < 0.2) continue;
-          const lg = legAt(nk), W = (RONG_NUT * lib[lg.section].b / 1000 - 2 * r), x = Math.min(W / v, 0.35), P = add(node, mul(dv, x)); if (dot(sub(e.bolts[e.bolts.length - 1], node), dv) < x) rong = pts.push(add(P, mul(N, mat - sau(P)))); }      // bản mã ôm theo thanh ra khỏi mép thanh cánh
+          const lg = legAt(nk), W = (RONG_NUT * lib[lg.section].b / 1000 + giuaC(lg, lib) / 1000 - 2 * r), x = Math.min(W / v, 0.35), P = add(node, mul(dv, x)); if (dot(sub(e.bolts[e.bolts.length - 1], node), dv) < x) rong = pts.push(add(P, mul(N, mat - sau(P)))); }      // bản mã ôm theo thanh ra khỏi mép thanh cánh
       }
       if (de) circ.push(...baoSuon(de, kd).map(phang));
       for (const p of pts) { const [x, y] = phang(p); for (let k = 0; k < 16; k++) { const a = 2 * Math.PI * k / 16; circ.push([round(x + r * Math.cos(a), 5), round(y + r * Math.sin(a), 5)]); } }
@@ -359,7 +359,7 @@ export function banMa(members, lib, tay = [], opt = {}) {
   }
   // hướng từ lưng ra mép của cánh thanh cánh nằm trên mặt có pháp tuyến N; khoảng cách (mm) từ điểm tới mép cánh, dương = ngoài cánh
   function huongCanh(L, node, N) { const l = L[0]; return Math.abs(dot(l.e2, N)) >= Math.abs(dot(l.e1, N)) ? l.e1 : l.e2; }
-  function cachCanh(L, node, N, p) { const z = p[2] >= node[2], l = [...L].sort((a, b) => (z ? 1 : -1) * ((b.p1[2] + b.p2[2]) - (a.p1[2] + a.p2[2])))[0], v = sub(p, node), u = axis(l), d = huongCanh([l], node, N); return dot(sub(v, mul(u, dot(v, u))), d) * 1000 - lib[l.section].b / 2; }
+  function cachCanh(L, node, N, p) { const z = p[2] >= node[2], l = [...L].sort((a, b) => (z ? 1 : -1) * ((b.p1[2] + b.p2[2]) - (a.p1[2] + a.p2[2])))[0], v = sub(p, node), u = axis(l), d = huongCanh([l], node, N); return dot(sub(v, mul(u, dot(v, u))), d) * 1000 - mepC(l, lib); }
 
   for (const [nk, { p: base, ms }] of crossN) {
     if (opt.sat && !ms.some((m) => thr.get(`${m.id}/${key(m.p1) === nk ? 0 : 1}`) === 'same')) continue;      // cả hai thanh chéo đổi tiết diện tại giao: 4 nửa thanh bắt vào bản mã giữa

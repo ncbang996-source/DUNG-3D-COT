@@ -91,6 +91,9 @@ test('tự gỡ chạm: gần hết chạm, 4 mặt giống nhau, chạy lại k
   assert.ok(js.members.every((m) => !m.tu_go));   // không sửa vào bản gốc
   const a = { ...js, members: js.members.map((m) => ({ ...m })) }; goCham(a);
   const L = kiemHet(a.members, a.sections, a.plates); assert.ok(L.length === 0, `còn ${L.length} chỗ chạm`);
+  // đoạn thanh cánh trên dời ra ngoài cho phẳng mặt trong: mặt trong mọi đoạn cùng khoảng cách tới đường tim, không còn đệm trong
+  const trongC = a.members.filter((m) => m.rule === 'leg').map((m) => m.g[0] - a.sections[m.section].t); assert.ok(trongC.every((v) => Math.abs(v - trongC[0]) < 0.01), 'mặt trong thanh cánh phải phẳng');
+  assert.ok(!a.plates.some((p) => /bù lệch mặt trong/.test(p.reason || ''))); assert.ok(a.plates.every((p) => !/bù lệch mặt ngoài/.test(p.reason || '') || p.t_mm <= 4.01));
   assert.deepEqual(dauTrong(a.members, a.bolts), []);      // mọi đầu thanh đều có bu lông hoặc chạy liền
   assert.equal(a.plates.filter((p) => p.giua_x && Math.abs(p.node[2] - 22.73) < 0.02).length, 4);
   assert.ok(!a.plates.some((p) => p.kind === 'de'));      // sơ đồ bắt đầu từ cao 20 m: không có chân cột
@@ -115,7 +118,7 @@ test('tự gỡ chạm: gần hết chạm, 4 mặt giống nhau, chạy lại k
   const ho = [...new Set(a.bolts.filter((b, i) => b.kind === 'member' && lop[i] < 2).map((b) => `${b.id}/${b.dau}`))];      // vách / xà: chỉ còn tầng xà trên cùng chờ sửa tay
   const be = a.plates.filter((p) => p.be && /^(cot|xa)$/.test(p.be.phan)); assert.equal(be.length, 8);                    // 4 nút xà trên cùng: mỗi nút một bản mã bẻ góc = 2 phần cùng chiều dày, cùng đường bẻ
   for (const x of be.filter((p) => p.be.phan === 'xa')) { const c = be.find((p) => p.nut === x.nut && p.be.phan === 'cot'); assert.equal(c.t_mm, x.t_mm); assert.ok(Math.abs(x.be.goc_deg - 21.8) < 0.1);
-    const xx = (p) => p.poly.map((q) => p.origin.map((v, i) => v + q[0] * p.a1[i] + q[1] * p.a2[i])), goc = (p) => { const V = xx(p); return V.flatMap((v, i) => { const w = V[(i + 1) % V.length], t = (-1.05 - v[0]) / (w[0] - v[0]); return t >= 0 && t < 1 ? [v[2] + t * (w[2] - v[2])] : []; }); };      // đường bao cắt đường bẻ (x = -1,05)
+    const xx = (p) => p.poly.map((q) => p.origin.map((v, i) => v + q[0] * p.a1[i] + q[1] * p.a2[i])), goc = (p) => { const V = xx(p); return V.flatMap((v, i) => { const w = V[(i + 1) % V.length], t = (-1.0825 - v[0]) / (w[0] - v[0]); return t >= 0 && t < 1 ? [v[2] + t * (w[2] - v[2])] : []; }); };      // đường bao cắt đường bẻ (lưng thanh cánh x = -(1 + 0,0825): 87,5 - 12 + 7 mm)
     const u = goc(c), v = goc(x); assert.ok(u.length === 2 && v.length === 2, 'hai phần phải gặp nhau ở góc lưng thanh cánh'); assert.ok(Math.abs(Math.min(...u) - Math.min(...v)) < 5e-4 && Math.abs(Math.max(...u) - Math.max(...v)) < 5e-4);
     const y = { ...a, members: a.members.map((m) => ({ ...m })), bm_tay: [...(a.bm_tay || [])] }; S.datBanMa(y, x, 'mot', { t_mm: 10 }); S.datBanMa(y, c, 'mot', { t_mm: 8 });
     const R = banMa(y.members, y.sections, y.bm_tay, { sat: true }).plates.filter((p) => p.be && p.nut === x.nut); assert.deepEqual(R.map((p) => p.t_mm), [8, 8]);      // đổi chiều dày một phần thì cả tấm đổi

@@ -1,6 +1,6 @@
 // Hướng cánh thép góc theo quy tắc đã chốt (xem chú thích đầy đủ trong src/orientation.py - bản gốc Python).
 // Lưng tại gốc tiết diện; cánh 1 dọc e1, cánh 2 dọc e2; đường tim DXF = đường đinh giữa cánh.
-import { add, sub, mul, neg, dot, cross, len, dist, unit, key, axis } from './vec.js';
+import { add, sub, mul, neg, dot, cross, len, dist, unit, key, axis, round } from './vec.js';
 
 const FACE_TOL = 2e-3, EXCL_ADD = 0.03, STEP = 0.02, EPS = 0.5e-3;
 export const VARIANTS = ['in+', 'in-', 'out+', 'out-'];
@@ -41,15 +41,26 @@ export class Than {
   }
 }
 
+// Thanh cánh: khoảng cách đường tim sơ đồ -> lưng (mm) và -> mép cánh (mm). Mặc định đường tim ở giữa cánh;
+// cột đã có mối nối thì các đoạn trên dời ra ngoài cho phẳng mặt trong (phangTrong) nên lưng xa đường tim hơn.
+export const lungC = (l, lib) => (l.g ? l.g[0] : lib[l.section].b / 2);
+export const mepC = (l, lib) => lib[l.section].b - lungC(l, lib);
+export const giuaC = (l, lib) => lib[l.section].b / 2 - lungC(l, lib);      // tim cánh so với đường tim sơ đồ, dương vào trong
+// Mặt trong hai đoạn thanh cánh nối nhau trùng phẳng, tính từ đoạn chân cột (giữ đúng đường tim sơ đồ) lên trên - người dùng chốt, như N122
+export function phangTrong(members, lib) {
+  const N = new Map(), L = members.filter(isLeg).sort((a, b) => a.p1[2] + a.p2[2] - b.p1[2] - b.p2[2]);
+  for (const l of L) { const [duoi, tren] = l.p1[2] < l.p2[2] ? [l.p1, l.p2] : [l.p2, l.p1], a = N.get(key(duoi)), s = lib[l.section], g = round(a ? a.g[0] - lib[a.section].t + s.t : s.b / 2, 3);
+    l.g = [g, g]; N.set(key(tren), l); }
+}
 export function canhTai(model, lib, z) {     // tiết diện thanh cánh (b, t theo m) tại cao độ z
   let best = null;
   for (const m of model) {
     if (!isLeg(m) || m.p1[0] <= 0 || m.p1[1] <= 0) continue;
     const z0 = Math.min(m.p1[2], m.p2[2]), z1 = Math.max(m.p1[2], m.p2[2]);
     const d = z0 - 1e-6 <= z && z < z1 - 1e-6 ? 0 : Math.min(Math.abs(z - z0), Math.abs(z - z1)) + 1e-9;
-    if (!best || d < best.d) best = { d, s: lib[m.section] };
+    if (!best || d < best.d) best = { d, m };
   }
-  return [best.s.b / 1000, best.s.t / 1000];
+  return [2 * lungC(best.m, lib) / 1000, lib[best.m.section].t / 1000];
 }
 
 function capX(model, body) {                 // id -> [NGOÀI?, cao độ nút giao]

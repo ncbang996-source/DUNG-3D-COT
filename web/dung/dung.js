@@ -2,7 +2,7 @@
 import { docDxf } from './doc_dxf.js';
 import { docBang, ghep } from './doc_bang.js';
 import { tietDien } from './tiet_dien.js';
-import { huongCanh, isLeg, Khoi, cham, nutChung, vungNut, Than, khungThanh, doDich, canhTai } from './huong_canh.js';
+import { huongCanh, isLeg, Khoi, cham, nutChung, vungNut, Than, khungThanh, doDich, canhTai, phangTrong } from './huong_canh.js';
 import { banMa, hinhThanh, cachMep } from './ban_ma.js';
 import { add, round, roundV, dist, key } from './vec.js';
 
@@ -103,6 +103,7 @@ export function thanhMoi(id, p1, p2, section, type, group, members, lib) {
 
 // Sau khi đổi tiết diện thanh cánh: tính lại độ ép sát của mọi thanh trên mặt cột
 export function tinhLaiDoDich(members, lib) {
+  if (members.some((m) => isLeg(m) && m.noi)) phangTrong(members, lib);
   const by = new Map(members.map((m) => [m.id, m]));
   for (const m of members) if (m.face_n) {
     const o = doDich(m.face_n, ...canhTai(members, lib, m.leg_ref_z));

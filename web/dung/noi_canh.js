@@ -2,7 +2,7 @@
 // 2 bản nối ngoài ở hai mặt + 1 thép góc nối trong (vát góc lưng), tấm đệm bù chỗ lệch chiều dày. Thông số nằm ở đoạn TRÊN: m.noi
 //   { duoi: id đoạn dưới, x: mm từ nút tới giữa khe, n: bu lông mỗi cánh mỗi bên, d, t: bản nối ngoài, goc: [tên, b, t] }; m.noi_tay: phần người dùng sửa.
 import { add, sub, mul, neg, dot, cross, dist, unit, key, axis, round, roundV } from './vec.js';
-import { isLeg } from './huong_canh.js';
+import { isLeg, lungC, giuaC } from './huong_canh.js';
 import { kcDau, kcBu, dienTich } from './ban_ma.js';
 import { khoiThanh, khoiBanMa, lunNhom } from './khoi_loi.js';
 import { canBuLong } from './bu_long.js';
@@ -50,19 +50,19 @@ export function dungNoi(tren, by, lib) {
   const o = tren.noi, duoi = by.get(o.duoi); if (!duoi) return { plates: [], bolts: [] };
   const a = lib[duoi.section], b = lib[tren.section], node = key(tren.p1) === o.nut ? tren.p1 : tren.p2, u = len_(tren), P = add(node, mul(u, o.x / 1000));
   const L = daiNoi(o), e0 = kcDau('X', o.d), pt = kcBu(o.d), [ten, bg, tg] = o.goc, plates = [], bolts = [], ids = [duoi.id, tren.id];
-  const ngoai = Math.max(a.b, b.b) / 2, trong = Math.max(-a.b / 2 + a.t, -b.b / 2 + b.t);      // tọa độ mặt ngoài bản nối, mặt lưng thép góc (theo pháp tuyến ra ngoài: -ngoai .. trong)
+  const ga = lungC(duoi, lib), gb = lungC(tren, lib), ngoai = Math.max(ga, gb), trong = Math.max(-ga + a.t, -gb + b.t), timC = giuaC(tren, lib);      // tọa độ mặt ngoài bản nối, mặt lưng thép góc (theo pháp tuyến ra ngoài: -ngoai .. trong)
   const chung = { node: [...node], members: ids, on_leg: true, nut: o.nut, noi: tren.id, d_max_mm: o.d, bolt_max: 2 * o.n, leg_bolts: 0 };
   const them = (kind, reason, origin, a1, thick_dir, t, poly) => { const s = dienTich(poly); plates.push({ kind, ...chung, t_mm: round(t, 1), origin: roundV(origin, 5), a1: roundV(a1, 6), a2: roundV(kind === 'noi' && Math.abs(dot(thick_dir, u)) > 0.9 ? unit(cross(thick_dir, a1)) : u, 6), thick_dir: roundV(thick_dir, 6), n: roundV(thick_dir, 6), poly: poly.map((p) => p.map((v) => round(v, 5))), area_m2: round(s, 5), mass_kg: round(s * t / 1000 * 7850, 2), reason }); return plates.length - 1; };
   const hcn = (x0, x1, y0, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map((p) => p.map((v) => v / 1000));
   [[tren.e1, tren.e2], [tren.e2, tren.e1]].forEach(([w, v], j) => {      // cánh nằm theo w, mặt ngoài quay về -v
-    const N = neg(v), tai = (s) => add(P, mul(v, s / 1000)), rong = b.b / 2;
-    const bm = them('noi', `bản nối ngoài thanh cánh ${duoi.section} / ${tren.section}, ${b.b}x${L}`, tai(-ngoai), w, N, o.t, hcn(-rong, rong, -L / 2, L / 2));
-    for (const [s, ben] of [[a, -1], [b, 1]]) {
-      const y = ben < 0 ? [-L / 2, -KHE / 2] : [KHE / 2, L / 2], g = ngoai - s.b / 2, h = trong - (-s.b / 2 + s.t);
-      if (g > 0.4) them('filler', 'tấm đệm bù lệch mặt ngoài, mối nối thanh cánh', tai(-s.b / 2), w, N, g, hcn(-rong, rong, ...y));
+    const N = neg(v), tai = (s) => add(P, mul(v, s / 1000)), x0 = timC - b.b / 2, x1 = timC + b.b / 2;
+    const bm = them('noi', `bản nối ngoài thanh cánh ${duoi.section} / ${tren.section}, ${b.b}x${L}`, tai(-ngoai), w, N, o.t, hcn(x0, x1, -L / 2, L / 2));
+    for (const [s, ben, gs] of [[a, -1, ga], [b, 1, gb]]) {
+      const y = ben < 0 ? [-L / 2, -KHE / 2] : [KHE / 2, L / 2], g = ngoai - gs, h = trong - (-gs + s.t);
+      if (g > 0.4) them('filler', 'tấm đệm bù lệch mặt ngoài, mối nối thanh cánh', tai(-gs), w, N, g, hcn(x0, x1, ...y));
       if (h > 0.4) them('filler', 'tấm đệm bù lệch mặt trong, mối nối thanh cánh', tai(trong), w, N, h, hcn(trong + 12, trong + bg, ...y));
       for (let i = 0; i < o.n; i++) { const z = ben * (KHE / 2 + e0 + i * pt + (j ? pt / 2 : 0));
-        bolts.push({ id: (ben < 0 ? duoi : tren).id, p: add(tai(-ngoai), mul(u, z / 1000)), axis: N, d_mm: o.d, t_mm: o.t + s.t + tg, kind: 'noi', noi: tren.id, bm, stt: i }); }
+        bolts.push({ id: (ben < 0 ? duoi : tren).id, p: add(add(tai(-ngoai), mul(u, z / 1000)), mul(w, timC / 1000)), axis: N, d_mm: o.d, t_mm: o.t + s.t + tg, kind: 'noi', noi: tren.id, bm, stt: i }); }
     }
   });
   const c = 12, w = tren.e1, z = add(add(P, mul(add(tren.e1, tren.e2), trong / 1000)), mul(u, -L / 2000)), a2 = unit(cross(u, w)), sg = dot(a2, tren.e2) > 0 ? 1 : -1;
