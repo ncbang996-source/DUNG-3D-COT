@@ -8,6 +8,7 @@ import * as S from '../web/dung/sua.js';
 import { banMa, cachMep, matCanh2, cungMat2 } from '../web/dung/ban_ma.js';
 import { thieuNoi, capNoi } from '../web/dung/noi_canh.js';
 import { goCham, kiemHet, lopBuLong, canBuLong, datCanh2, dauTrong, thanhLien } from '../web/dung/go_cham.js';
+import { suaChan, gocChan } from '../web/dung/chan_cot.js';
 import { demKhe, muiHo } from '../web/dung/bu_long.js';
 
 const at = (p) => new URL('../' + p, import.meta.url), dxf = R(at('data/NC111-32.dxf'), 'latin1');
@@ -211,4 +212,20 @@ test('mối nối thanh cánh dài quá: tự xếp 2 hàng bu lông so le, đ�
   }
   assert.deepEqual(kiemHet(d.members, d.sections, d.plates).filter(trong), []); assert.deepEqual(canBuLong(d.members, d.sections, d.plates, d.bolts).filter(trong), []);
   const l = lopBuLong(d.members, d.sections, d.plates, d.bolts); d.bolts.forEach((b, i) => { if (b.noi) assert.equal(l[i], 3); });
+});
+
+test('bảng chân cột: đổi bản đế, lỗ neo, sườn, bu lông; bỏ bản đế; về mặc định', () => {
+  const d = structuredClone(js); d.members = d.members.filter((m) => Math.max(m.p1[2], m.p2[2]) < 23); goCham(d);
+  const ids = [...gocChan(d.members).values()].map((c) => c.l.id), cu = [d.plates, d.bolts], sua = (v, x = d) => { suaChan(x, ids, v); Object.assign(x, banMa(x.members, x.sections, x.bm_tay, { sat: true })); return x; }; assert.equal(ids.length, 4);
+  const duoi = (c) => c.p[2] < 20.9, sach = (x) => { assert.deepEqual(kiemHet(x.members, x.sections, x.plates).filter(duoi), []); assert.deepEqual(canBuLong(x.members, x.sections, x.plates, x.bolts).filter(duoi), []); const l = lopBuLong(x.members, x.sections, x.plates, x.bolts); x.bolts.forEach((b, i) => { if (!b.neo && duoi(b)) assert.ok(l[i] >= 2); }); };
+  sua({ a: 600, b: 550, day: 50, hole: 72, lung: 220, suon: 16, cao: 700, n: 7, d: 20 }); sach(d);
+  const D4 = d.plates.filter((p) => p.ban_de), N4 = d.bolts.filter((b) => b.neo), F = d.plates.filter((p) => p.chan); assert.equal(D4.length, 4); assert.equal(N4.length, 16); assert.equal(F.length, 8);
+  for (const p of D4) { assert.deepEqual(p.poly[2], [0.6, 0.55]); assert.equal(p.t_mm, 50); const L = N4.filter((b) => b.id === p.members[0]).map((b) => [p.a1, p.a2].map((a) => Math.round(1000 * a.reduce((t, x, i) => t + x * (b.p[i] - p.origin[i]), 0)))).sort((a, b) => a[0] - b[0] || a[1] - b[1]); assert.deepEqual(L, [[100, 100], [100, 450], [500, 100], [500, 450]]); }      // đổi cạnh: lỗ vẫn cách mép 100
+  assert.ok(N4.every((b) => b.hole_mm === 72)); for (const p of F) { assert.equal(p.t_mm, 16); assert.equal(p.leg_bolts, 7); assert.ok(p.bu.every((b) => b.d === 20)); }
+  sua({ ca: 200 }); assert.ok(banMa(d.members, d.sections, d.bm_tay, { sat: true }).warnings.some((w) => /lỗ neo.*đè lên/.test(w)));
+  const giu = structuredClone(d); goCham(giu); assert.equal(giu.plates.find((p) => p.ban_de).t_mm, 50); sach(giu);                       // gỡ lại vẫn giữ phần sửa
+  for (const [v, loi] of [[{ a: 300 }, /nằm ngoài bản đế/], [{ ca: 560 }, /quá gần mép/], [{ cao: 300 }, /cao ít nhất/], [{ n: 1 }, /từ 2 tới 12/]]) assert.throws(() => suaChan(structuredClone(d), ids, v), loi);
+  sua(null); assert.deepEqual(d.plates, cu[0]); assert.deepEqual(d.bolts, cu[1]);
+  sua({ co: false }); goCham(d); assert.equal(d.plates.filter((p) => p.kind === 'de' || p.chan).length, 0); assert.equal(d.bolts.filter((b) => b.neo).length, 0); sach(d);
+  sua({ co: true }); goCham(d); assert.equal(d.plates.filter((p) => p.ban_de).length, 4); sach(d);
 });

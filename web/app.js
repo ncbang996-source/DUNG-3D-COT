@@ -461,7 +461,7 @@ function showPlate(k) {
   $('iId').textContent = '';
   $('info').querySelector('h2').firstChild.textContent = 'Bản mã ';
   const rows = [
-    ['Loại', pl.kind === 'de' ? (pl.t_mm >= 30 ? 'Bản đế (sơ bộ)' : 'Sườn chân cột (sơ bộ)') : pl.chan ? 'Sườn chân cột (sơ bộ)' : pl.thep_goc ? 'Thép góc nối thanh cánh' : pl.kind === 'noi' ? 'Bản nối ngoài thanh cánh' : pl.kind === 'filler' ? 'Tấm đệm' : pl.on_leg ? 'Bản mã áp cánh thanh cánh' : 'Bản mã'],
+    ['Loại', pl.kind === 'de' ? (pl.ban_de || pl.t_mm >= 30 ? 'Bản đế (sơ bộ)' : 'Sườn chân cột (sơ bộ)') : pl.chan ? 'Sườn chân cột (sơ bộ)' : pl.thep_goc ? 'Thép góc nối thanh cánh' : pl.kind === 'noi' ? 'Bản nối ngoài thanh cánh' : pl.kind === 'filler' ? 'Tấm đệm' : pl.on_leg ? 'Bản mã áp cánh thanh cánh' : 'Bản mã'],
     ['Lý do', pl.reason || ''],
     ...(pl.leg_bolts ? [[pl.canh2 ? 'Bu lông' : 'Bu lông bắt thanh cánh', `${pl.leg_bolts} × M${pl.d_max_mm}`]] : []),
     ['Chiều dày', (pl.thep_goc ? pl.thep_goc.day : pl.t_mm) + ' mm'], ['Diện tích', fmt(pl.area_m2 * 1e4, 0) + ' cm²'],
@@ -883,7 +883,7 @@ function stats() {
 function platesStats() {
   const P = DATA.plates || [], B = DATA.bolts || [];
   const byT = {};
-  for (const p of P) { const key = p.thep_goc ? 'Thép góc nối ' + p.thep_goc.ten : (p.kind === 'filler' ? 'Tấm đệm ' : p.kind === 'noi' ? 'Bản nối ' : p.kind === 'de' && p.t_mm >= 30 ? 'Bản đế ' : p.kind === 'de' || p.chan ? 'Sườn chân cột ' : 'Bản mã ') + p.t_mm; const s = (byT[key] ??= { n: 0, a: 0, m: 0 }); s.n++; s.a += p.area_m2; s.m += p.mass_kg; }
+  for (const p of P) { const key = p.thep_goc ? 'Thép góc nối ' + p.thep_goc.ten : (p.kind === 'filler' ? 'Tấm đệm ' : p.kind === 'noi' ? 'Bản nối ' : p.kind === 'de' && (p.ban_de || p.t_mm >= 30) ? 'Bản đế ' : p.kind === 'de' || p.chan ? 'Sườn chân cột ' : 'Bản mã ') + p.t_mm; const s = (byT[key] ??= { n: 0, a: 0, m: 0 }); s.n++; s.a += p.area_m2; s.m += p.mass_kg; }
   const byD = {};
   for (const b of B) { const k = b.kind === 'lo' ? 'Lỗ Ø' + (b.hole_mm || b.d_mm + 2) : 'M' + b.d_mm; byD[k] = (byD[k] || 0) + 1; }
   const pm = P.reduce((a, p) => a + p.mass_kg, 0);

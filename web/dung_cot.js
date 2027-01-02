@@ -8,6 +8,7 @@ import { muiHo } from './dung/bu_long.js';
 import { banMa, bulongMau, hinhThanh, matCanh2, toaCanh2, diemCanh2, cungMat2, doiCanh2, lapDoi } from './dung/ban_ma.js';
 import { HinhBanMa } from './dung/hinh_ban_ma.js';
 import { JIS } from './dung/tiet_dien.js';
+import { suaChan, tsChan, soBu, caoMin, gocChan } from './dung/chan_cot.js';
 import { suaNoi, haiHang, daiNoi, thieuNoi } from './dung/noi_canh.js';
 import * as S from './dung/sua.js';
 import { HTML_NHA } from './dung/nha.js';
@@ -69,6 +70,20 @@ $('summary').insertAdjacentHTML('afterend', `
     <label>Giữa khe cách nút <input type="number" id="noiX" step="10"> mm</label>
     <div class="muted" id="noiGhi"></div>
   </div>
+  <div id="chanForm" hidden>
+    <div id="chanTen"></div>
+    <label><input type="checkbox" id="cC_co"> Dựng bản đế và sườn</label>
+    <div id="chanSo">
+    <label>Bản đế <input type="number" id="cC_a" step="10"> × <input type="number" id="cC_b" step="10"> dày <input type="number" id="cC_day" step="1"> mm</label>
+    <label>Lưng thanh cánh cách mép ngoài <input type="number" id="cC_lung" step="5"> mm</label>
+    <label>4 lỗ neo Ø <input type="number" id="cC_hole" step="1"> cách nhau <input type="number" id="cC_ca" step="10"> × <input type="number" id="cC_cb" step="10"> mm</label>
+    <label>Sườn dày <select id="cC_suon">${[6, 8, 10, 12, 14, 16, 18, 20, 22, 25].map((t) => `<option>${t}</option>`).join('')}</select> cao <input type="number" id="cC_cao" step="10"> mm</label>
+    <label>Bu lông mỗi cánh <input type="number" id="cC_n" min="2" max="12" step="1"> × <select id="cC_d"><option value="16">M16</option><option value="20">M20</option><option value="24">M24</option></select></label>
+    </div>
+    <div class="muted" id="chanGhi"></div>
+    <div class="row"><button id="chanGoc">Về mặc định</button><button id="chanDong">Đóng</button></div>
+  </div>
+  <div class="row"><button id="sChan">Chân cột…</button></div>
   <div class="row"><button id="sThem">Thêm thanh</button><select id="sThemSec" aria-label="Tiết diện thanh mới"></select></div>
   <h2>Kiểm tra chạm</h2>
   <label><input type="checkbox" id="cNut"> Tính cả chỗ gặp nhau tại nút, bản mã và đầu bu lông</label>
@@ -83,7 +98,7 @@ $('btnOverride').closest('.row').hidden = true; $('ovCount').hidden = true;
 document.body.insertAdjacentHTML('beforeend', HTML_NHA);
 $('applyGroup').hidden = true; $('resetVar').hidden = true;
 
-let buChon = -1, bm = null, noi = null;                       // bu lông đang chọn; bản mã đang sửa { k, node, n, members, dong }
+let buChon = -1, bm = null, noi = null, chan = null;                       // bu lông đang chọn; bản mã đang sửa { k, node, n, members, dong }
 let D = null, goc = new Map(), undo = [], redo = [], them = null;
 const msg = (t, loi = false) => { $('daMsg').textContent = t; $('daMsg').classList.toggle('loi', loi); };
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
@@ -116,8 +131,8 @@ function sua(ten, fn) {
   redo = []; doi(nx); msg(ten + '.');
 }
 function doi(nx) {
-  const giu = bm; D = nx; henLuu(); A.updateScene(D); nut();
-  if (giu) { const k = timBanMa(giu); if (k >= 0) moBanMa(k, giu); }
+  const giu = bm, c0 = chan; D = nx; henLuu(); A.updateScene(D); nut();
+  if (giu) { const k = timBanMa(giu); if (k >= 0) moBanMa(k, giu); } else if (c0) moChan(c0);
   baoCao(); themSec(); if ($('chamList').children.length) $('chamMsg').textContent = 'Mô hình đã đổi, nhấn "Kiểm tra" để cập nhật danh sách.'; }
 function lui(tu, sang, t) { const x = tu.pop(); if (!x) return; sang.push([x[0], D]); doi(x[1]); msg(`${t}: ${x[0]}.`); }
 $('daUndo').addEventListener('click', () => lui(undo, redo, 'Đã hoàn tác'));
@@ -165,7 +180,7 @@ const tenSec = () => [...new Set([...Object.keys(JIS), ...Object.keys(JIS).filte
 function dien(sel, cur) { sel.innerHTML = tenSec().map((n) => `<option${n === cur ? ' selected' : ''}>${n}</option>`).join(''); }
 function themSec() { dien($('sThemSec'), $('sThemSec').value || 'L50X4'); }
 hooks.onSelect = (m) => {
-  xoaNhan(); bm = null; noi = null; $('noiForm').hidden = true; $('bmForm').hidden = $('bmVe').hidden = true; buChon = -1;
+  xoaNhan(); bm = null; noi = null; dongChan(); $('noiForm').hidden = true; $('bmForm').hidden = $('bmVe').hidden = true; buChon = -1;
   $('suaForm').hidden = $('suaPham').hidden = !m; $('suaTrong').hidden = !!m;
   if (!m) return;
   dien($('sSec'), m.section);
@@ -183,6 +198,7 @@ hooks.onSelect = (m) => {
 };
 function ghiDs() {
   if (noi) { const n = noiDs().length; $('sDs').textContent = n > 1 ? `Sửa ${n} mối nối ở các góc cột` : 'Chỉ sửa mối nối này'; return; }
+  if (chan) { const n = chanDs().length; $('sDs').textContent = n > 1 ? `Sửa ${n} chân cột` : 'Chỉ sửa chân cột này'; return; }
   if (bm) { const n = S.banMaDoiXung(D.members, D.plates[bm.k], pham(), D.plates).length; $('sDs').textContent = n > 1 ? `Sửa ${n} bản mã giống nhau` : 'Chỉ sửa bản mã này'; if (guong2(D.plates[bm.k])) $('sDs').textContent += '. Hai bên đối xứng: sửa một bên, bên kia theo'; return; }
   const m = chon(); if (m) { const ds = S.doiXung(D.members, m, pham()).map((x) => x.m.id); $('sDs').textContent = ds.length > 1 ? `Sửa ${ds.length} thanh: ${ds.join(', ')}` : 'Chỉ sửa thanh ' + m.id; } }
 $('sPham').addEventListener('change', ghiDs);
@@ -301,7 +317,7 @@ function moBanMa(k, giu, stt = -1) {
 const noiDs = () => { const m = D.members.find((x) => x.id === noi); return S.doiXung(D.members, m, pham()).map((x) => x.m).filter((x) => x.noi).map((x) => x.id); };
 function moNoi(id) {
   const m = D.members.find((x) => x.id === id); if (!m || !m.noi) return;
-  xoaNhan(); bm = null; noi = id; $('bmForm').hidden = $('bmVe').hidden = $('suaForm').hidden = $('suaTrong').hidden = true; $('suaPham').hidden = $('noiForm').hidden = false;
+  xoaNhan(); bm = null; noi = id; dongChan(); $('bmForm').hidden = $('bmVe').hidden = $('suaForm').hidden = $('suaTrong').hidden = true; $('suaPham').hidden = $('noiForm').hidden = false;
   const o = m.noi; $('noiTen').innerHTML = `<b>Mối nối thanh cánh ${o.duoi} – ${id}</b>${m.noi_tay ? ' · đã sửa tay' : ''}`;
   $('noiN').value = o.n; $('noiD').value = o.d; $('noiT').value = o.t; const g2 = haiHang(D.sections[m.section].b); $('noiH').value = o.g2 ? 2 : 1; $('noiH').disabled = !g2; $('noiH').title = g2 ? `2 hàng: đường đinh cách lưng ${g2.join(' và ')} mm` : 'Cánh hẹp hơn 150 mm không đủ chỗ cho 2 hàng'; $('noiX').value = o.x; $('noiGhi').textContent = `Bản nối dài ${daiNoi(o)} mm, thép góc trong ${o.goc[0]}. Mỗi bên khe có ${2 * o.n} bu lông.`; ghiDs(); A.requestRender();
 }
@@ -309,7 +325,25 @@ for (const [id, k] of [['noiN', 'n'], ['noiD', 'd'], ['noiT', 't'], ['noiX', 'x'
   sua('Sửa mối nối thanh cánh', (nx) => { const v = kiemSo(e.target, 5000); if (k === 'n' && (!Number.isInteger(v) || v < 2)) throw new Error('Mỗi cánh mỗi bên cần ít nhất 2 bu lông.'); suaNoi(nx.members, ds, { [k]: v }); }); moNoi(i); });
 $('noiH').addEventListener('change', (e) => { const i = noi, ds = noiDs(), g2 = e.target.value === '2' ? haiHang(D.sections[D.members.find((x) => x.id === i).section].b) : null;
   sua('Đổi số hàng bu lông mối nối', (nx) => suaNoi(nx.members, ds, { g2 })); moNoi(i); });
-hooks.onPlate = (k) => { const p = D.plates[k]; if (p.noi) return moNoi(p.noi); noi = null; $('noiForm').hidden = true; moBanMa(k); };
+// ---- chân cột: chan = số thanh đoạn thanh cánh chân đang sửa
+function dongChan() { chan = null; $('chanForm').hidden = true; }
+const chanDs = () => S.doiXung(D.members, D.members.find((x) => x.id === chan), pham()).map((x) => x.m.id).filter((i) => [...gocChan(D.members).values()].some((c) => c.l.id === i));
+function moChan(id) {
+  const C = [...gocChan(D.members).values()], l = (C.find((c) => c.l.id === id) || C[0] || {}).l; if (!l) return msg('Cột này không có thanh cánh nên chưa có chân cột.', true);
+  xoaNhan(); bm = null; noi = null; chan = l.id; $('noiForm').hidden = $('bmForm').hidden = $('bmVe').hidden = $('suaForm').hidden = $('suaTrong').hidden = true; $('suaPham').hidden = $('chanForm').hidden = false;
+  const T = tsChan(l), b = soBu(l); $('chanTen').innerHTML = `<b>Chân cột, thanh cánh ${l.id} (${l.section})</b>${l.de_tay ? ' · đã sửa tay' : ' · theo N122'}`;
+  $('cC_co').checked = T.co; $('chanSo').hidden = !T.co; for (const k of ['a', 'b', 'day', 'lung', 'hole', 'ca', 'cb', 'suon']) $(`cC_${k}`).value = T[k];
+  $('cC_cao').value = Math.max(T.cao || 0, caoMin(l)); $('cC_n').value = b.n; $('cC_d').value = b.d; ghiDs();
+  const pdf = l.bolt ? `Bảng tính: ${l.bolt.count} ${l.bolt.size}, đang đặt ${2 * b.n} M${b.d}.` : 'Bảng tính không ghi bu lông cho thanh cánh này.';
+  $('chanGhi').textContent = !T.co ? 'Chân này không dựng bản đế. Bấm Tự gỡ chạm tại nút để thanh xiên bắt lại vào thanh cánh.' : `${D.go_cham ? '' : 'Bản đế hiện ra sau khi bấm Tự gỡ chạm tại nút. '}${pdf} Hình và số liệu để tham khảo, chưa tính chịu lực.`; A.requestRender();
+}
+function datChan(ten, v) { const i = chan, ds = chanDs(); sua(ten, (nx) => suaChan(nx, ds, v)); moChan(i); }
+$('sChan').addEventListener('click', () => { A.select(null); moChan(); });
+$('chanDong').addEventListener('click', () => { dongChan(); $('suaPham').hidden = true; $('suaTrong').hidden = false; });
+$('chanGoc').addEventListener('click', () => datChan('Chân cột về mặc định', null));
+$('cC_co').addEventListener('change', (e) => datChan(e.target.checked ? 'Dựng bản đế' : 'Bỏ bản đế', { co: e.target.checked }));
+for (const k of ['a', 'b', 'day', 'lung', 'hole', 'ca', 'cb', 'suon', 'cao', 'n', 'd']) $(`cC_${k}`).addEventListener('change', (e) => { let v; try { v = kiemSo(e.target, 5000); } catch (x) { msg(x.message, true); return moChan(chan); } datChan('Sửa chân cột', { [k]: v }); });
+hooks.onPlate = (k) => { const p = D.plates[k]; if (p.kind === 'de') return moChan(p.members[0]); dongChan(); if (p.noi) return moNoi(p.noi); noi = null; $('noiForm').hidden = true; moBanMa(k); };
 $('bmDong').addEventListener('click', () => { if (bm) bm.dong = true; $('bmVe').hidden = true; });
 $('bmGon').addEventListener('click', () => datHinh('Bản mã cạnh thẳng', S.gonHinh(hinh2(D.plates[bm.k])).map((q) => q.map((v) => Math.round(v * 10) / 10))));
 for (const id of ['bmX', 'bmY']) $(id).addEventListener('change', () => { try { khung.datDinh(kiemSo($('bmX'), 5000), kiemSo($('bmY'), 5000)); } catch (e) { msg(e.message, true); } });

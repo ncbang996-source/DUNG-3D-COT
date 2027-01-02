@@ -82,7 +82,8 @@ Người dùng là kỹ sư kết cấu, soát mô hình 3D theo bản vẽ ch�
   đường nối hai bu lông đầu (`dauKia`, `keoThang`), không xoay từng nửa.
   Chỗ hai thanh chéo vách giao nhau: 1 bu lông + tấm đệm 45x45 dày bằng khe (`giaoVach` trong `ban_ma.js`, người dùng chốt). Thanh chéo xuyên tâm là chỗ không xoay 90° giống hệt được.
   Chân cột sơ bộ (`web/dung/chan_cot.js`, người dùng yêu cầu "sơ bộ"): đầu dưới đoạn thanh cánh thấp nhất ở mỗi góc, cao độ bất kỳ (NC111-32: 20 m), có hay không có thanh xiên -> bản đế 450x450x40 + 4 lỗ neo Ø64 + 3 sườn d12 theo DT-02 của N122,
-  bu lông = bảng PDF chia đôi 2 cánh so le, thanh xiên lùi ra bắt vào sườn (`luiChan`). Phần `kind: 'de'` (bản đế, sườn 2) tính tự động, chưa sửa tay được; sườn 1, 3 là gusset `chan`.
+  bu lông = bảng PDF chia đôi 2 cánh so le, thanh xiên lùi ra bắt vào sườn (`luiChan`). Phần `kind: 'de'` (bản đế `ban_de`, sườn 2); sườn 1, 3 là gusset `chan`.
+  Bảng "Chân cột" (nút "Chân cột…", hoặc nhấn bản đế): thông số riêng từng cột / từng chân ở `m.de_tay` của đoạn thanh cánh chân (phần khác mặc định `DE`; `tsChan`, `suaChan`), `co: false` = không dựng bản đế.
   Giao chữ X có thanh ngang: bản mã giữa kiểu 312 (`giua_x`), đầu thanh ngang cách tâm `GIUA_X`, thanh vách PHẢI bắt lên cánh thanh ngang (người dùng chốt), `khoa` giữ yên đầu thanh ngang đang đỡ.
   Bản mã nút thanh cánh rộng ~1,7 b, dày >= 8 khi thanh cánh b >= 100 (`noi_rong`; `gon` = thu lại vì vướng). `dauTrong` = đầu thanh không có bu lông (phải = 0).
   Thanh nhiều đoạn chạy liền = MỘT thanh trên app (`thanhLien`, `hooks.lien`, `caThanh`): chọn, đổi tiết diện, lật, xóa cả thanh.

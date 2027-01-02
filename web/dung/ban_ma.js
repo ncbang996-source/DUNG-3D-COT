@@ -1,7 +1,7 @@
 // Bu lông + bản mã + tấm đệm đề xuất theo quy tắc (chuyển từ src/plates.py, xem chú thích đầy đủ ở đó).
 import { demKhe, ghiKep } from './bu_long.js';
 import { dungNoi, thieuNoi, quaNut, khoangZ } from './noi_canh.js';
-import { chanCot, khungMat, buChan, baoSuon, dungDe, DE } from './chan_cot.js';
+import { chanCot, khungMat, buChan, baoSuon, dungDe, tsChan } from './chan_cot.js';
 import { add, sub, mul, neg, dot, cross, len, unit, dist, key, axis, round, roundV } from './vec.js';
 import { isLeg, lungC, mepC, giuaC } from './huong_canh.js';
 
@@ -299,7 +299,7 @@ export function banMa(members, lib, tay = [], opt = {}) {
         continue;
       }
       const trong = (e) => byId.get(e.id).variant.startsWith('in'), sau = (p) => dot(sub(p, node), N);
-      const tmin = Math.min(...g.map((e) => e.t)); let tp = (o && o.t_mm) || (SERIES.find((t) => t >= tmin - 1e-9) ?? 6), mat; if (c.be) tp = c.be.t; else if (onLeg && !(o && o.t_mm)) tp = de ? DE.suon : Math.max(lgs.some((l) => lib[l.section].b >= 100) ? DAY_NUT : 0, tp);      // như N122: bản mã nút thanh cánh (HL / L100 trở lên) dày 8 trở lên
+      const tmin = Math.min(...g.map((e) => e.t)); let tp = (o && o.t_mm) || (SERIES.find((t) => t >= tmin - 1e-9) ?? 6), mat; if (c.be) tp = c.be.t; else if (onLeg && !(o && o.t_mm)) tp = de ? tsChan(de.l).suon : Math.max(lgs.some((l) => lib[l.section].b >= 100) ? DAY_NUT : 0, tp);      // như N122: bản mã nút thanh cánh (HL / L100 trở lên) dày 8 trở lên
       // cột đổi cỡ thanh cánh tại nút: thanh trong áp đúng đoạn thanh cánh có bu lông của nó
       const liE = (e) => { const z = e.bolts[0][2], c = lgs.filter((l) => z >= khoangZ(l)[0] - 1e-3 && z <= khoangZ(l)[1] + 1e-3); return c.length ? Math.max(...c.map((l) => lungC(l, lib) - lib[l.section].t)) / 1000 : Math.min(...lgs.map((l) => lungC(l, lib) - lib[l.section].t)) / 1000; };
       if (onLeg) {
@@ -406,7 +406,7 @@ export function banMa(members, lib, tay = [], opt = {}) {
       bolt_max: Math.max(0, ...T.map((t) => bu.filter((b) => b.id === t.m.id).length)), d_max_mm: dmax, leg_bolts: bu.length, nut: o.nut, n: roundV(N, 6), sua_tay: !o.tu, tu: !!o.tu, kep: false, bu, lo, reason: o.tu ? 'nối hai mặt bên ở mũi xà, thêm khi gỡ chạm' : 'người dùng thêm trên cánh còn lại' });
   }
   for (const m of legs) if (m.noi && !m.noi.cho) { const q = dungNoi(m, byId, lib); extra.push(...q.bolts.map((b) => ({ ...b, bm: b.bm + plates.length }))); plates.push(...q.plates); }
-  const chanDe = dungDe(members, lib, plates); plates.push(...chanDe.P);
+  const chanDe = dungDe(members, lib, plates); plates.push(...chanDe.P); warnings.push(...chanDe.W);
   { const T = thieuNoi(members), Z = new Map(); for (const c of T) { const z = c.node[2].toFixed(2); Z.has(z) ? Z.get(z).push(c) : Z.set(z, [c]); }
     for (const [z, C] of Z) warnings.push(`Cao ${+z} m: thanh cánh đổi ${C[0].duoi.section} / ${C[0].tren.section} ở ${C.length} góc cột chưa có mối nối${opt.sat ? ' (thân cột gãy độ xiên đúng chỗ nối, cần làm tay)' : ', bấm Tự gỡ chạm tại nút để app thêm'}`); }
   const bolts = [];

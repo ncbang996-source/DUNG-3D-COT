@@ -577,7 +577,7 @@ function ngatChuoi(members, lib, thr) {
 }
 
 // Gỡ lại từ đầu: thanh app đã tự chỉnh mà người dùng chưa sửa gì thêm được trả về như trước khi gỡ, nên bấm nhiều lần vẫn ra một kết quả
-const BO_QUA = new Set(['poff1', 'poff2', 'go_truoc', 'go_sau']);
+const BO_QUA = new Set(['poff1', 'poff2', 'go_truoc', 'go_sau', 'de_tay']);
 const chup = (m) => JSON.stringify(Object.keys(m).filter((k) => !BO_QUA.has(k) && m[k] !== undefined).sort().map((k) => [k, m[k]]));
 const bam = (s) => { let a = 5381, b = 52711; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = (a * 33) ^ c; b = (b * 31 + c) | 0; } return `${a >>> 0}.${b >>> 0}`; };
 function traLai(nx) {
