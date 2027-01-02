@@ -179,6 +179,7 @@ export function banMa(members, lib, tay = [], opt = {}) {
   const trenDinh = (e) => legs.every((l) => (key(l.p1) !== e.nk && key(l.p2) !== e.nk) || Math.max(l.p1[2], l.p2[2]) < e.P[2]);      // bản mã nằm trên đỉnh thanh cánh: không bị mặt cột chắn
   const byNode = new Map(), plates = [], shift = new Map(), extra = [], chan = opt.sat ? chanCot(members) : new Map();
   for (const e of ends) byNode.has(e.nk) ? byNode.get(e.nk).push(e) : byNode.set(e.nk, [e]);
+  for (const nk of chan.keys()) if (!byNode.has(nk)) byNode.set(nk, []);      // chân cột không có thanh xiên vẫn có sườn
   for (const [nk, es0] of byNode) {
     let es = es0; const groups = [];
     if (opt.sat) { matCot(nk, es0.filter((e) => e.rule === 'face')); es = es0.filter((e) => e.rule !== 'face'); }
@@ -264,10 +265,11 @@ export function banMa(members, lib, tay = [], opt = {}) {
   // Nút thanh cánh: áp mặt ngoài cánh, thanh ngoài ốp ngoài bản mã, thanh trong ốp mặt trong cánh, khe lấp tấm đệm.
   // Nút khác: nằm trong khe giữa lớp thanh trong và lớp thanh ngoài.
   function matCot(nk, es) {
-    if (!es.length) return;
-    const node = es[0].node, lgs = quaNut(legs.filter((m) => key(m.p1) === nk || key(m.p2) === nk), nk), cum = [];
+    if (!es.length && !chan.has(nk)) return;
+    const node = es.length ? es[0].node : chan.get(nk).p, lgs = quaNut(legs.filter((m) => key(m.p1) === nk || key(m.p2) === nk), nk), cum = [];
     const ng = (e) => (byId.get(e.id).variant.startsWith('in') ? neg(e.n) : e.n), nam = (e) => Math.abs(axis(byId.get(e.id))[2]) < 1e-3;
     for (const e of [...es].sort((a, b) => nam(a) - nam(b) || a.id - b.id)) { const N = ng(e), c = cum.find((q) => dot(q.N, N) > (nam(e) ? 0.99 : 1 - 1e-4)); c ? c.g.push(e) : cum.push({ N, g: [e] }); }
+    if (chan.has(nk)) for (const e of ['e1', 'e2']) { const N = neg(chan.get(nk).l[e]); if (!cum.some((c) => dot(c.N, N) > 0.9)) cum.push({ N, g: [] }); }      // mặt không có thanh xiên: sườn chỉ bắt thanh cánh
     const gan = new Map();
     for (const t of tay) if (t.nut === nk) {
       let best = null, bn = 0;
@@ -316,7 +318,7 @@ export function banMa(members, lib, tay = [], opt = {}) {
         for (const e of g) { const dl = mat + (trong(e) ? 0 : tp / 1000) - sau(e.P); if (Math.abs(dl) > 2e-4 && Math.abs(dl) < 0.016) shift.set(`${e.id}/${e.end}`, mul(N, dl)); }
       }
       const origin = add(node, mul(N, mat)), [a1, a2] = trucMat(N), phang = (p) => { const q = sub(p, origin); return [round(dot(q, a1), 5), round(dot(q, a2), 5)]; };
-      const dmax = Math.max(...[...g, ...(c.kem || c.chinh || { g: [] }).g].map((e) => e.dmm)), lo = g.flatMap((e) => e.bolts.map((p, i) => ({ p, d: e.ds ? e.ds[i] : e.dmm, id: e.id }))), pts = lo.map((b) => b.p), bu = [];
+      const dmax = g.length ? Math.max(...[...g, ...(c.kem || c.chinh || { g: [] }).g].map((e) => e.dmm)) : buChan(de, kd)[0].d, lo = g.flatMap((e) => e.bolts.map((p, i) => ({ p, d: e.ds ? e.ds[i] : e.dmm, id: e.id }))), pts = lo.map((b) => b.p), bu = [];
       const B = o && o.bu ? o.bu.map((b) => ({ ...b, p: add(node, b.v) })) : [];
       if (de && !(o && o.bu)) for (const b of buChan(de, kd)) B.push({ id: de.l.id, d: b.d, p: kd.diem(b.s, b.z) });
       else if (onLeg && !(o && o.bu)) { const lg = legAt(nk), ul = axis(lg), tim = add(node, mul(huongCanh([lg], node, N), giuaC(lg, lib) / 1000)); for (let i = 0; i < 3; i++) B.push({ id: lg.id, d: dmax, p: add(tim, mul(ul, (i - 1) * kcBu(dmax) / 1000)) }); }
@@ -344,8 +346,8 @@ export function banMa(members, lib, tay = [], opt = {}) {
       if (poly.length < 3) continue;
       const area = dienTich(poly);
       if (o && !o.tu && (o.hinh || o.bu)) for (const b of lo) { const q = cachMep(phang(b.p), poly) * 1000; if (q < EDGE[b.d] - 0.5) warnings.push(`Bản mã nút (${node.join('; ')}): bu lông M${b.d} của thanh ${b.id} ${q < 0 ? 'nằm ngoài bản mã' : `cách mép ${Math.round(q)} mm < ${EDGE[b.d]} mm`}`); }
-      plates.push({ kind: 'gusset', node: [...node], members: [...new Set(g.map((e) => e.id))].sort((a, b) => a - b), t_mm: tp, on_leg: onLeg, origin: roundV(origin, 5), a1: roundV(a1, 6), a2: roundV(a2, 6), thick_dir: roundV(N, 6), poly,
-        area_m2: round(area, 5), mass_kg: round(area * tp / 1000 * 7850, 2), bolt_max: Math.max(...g.map((e) => e.count)), d_max_mm: dmax, leg_bolts: bu.length, nut: nk, n: roundV(N, 6), sua_tay: !!o && !o.tu, tu: !!(o && o.tu), kep: false, mat_cot: true, ...(de ? { chan: true } : {}), ...(rong ? { noi_rong: true } : {}), ...(giuaX ? { giua_x: true } : {}), bu,
+      plates.push({ kind: 'gusset', node: [...node], members: g.length ? [...new Set(g.map((e) => e.id))].sort((a, b) => a - b) : [de.l.id], t_mm: tp, on_leg: onLeg, origin: roundV(origin, 5), a1: roundV(a1, 6), a2: roundV(a2, 6), thick_dir: roundV(N, 6), poly,
+        area_m2: round(area, 5), mass_kg: round(area * tp / 1000 * 7850, 2), bolt_max: Math.max(0, ...g.map((e) => e.count)), d_max_mm: dmax, leg_bolts: bu.length, nut: nk, n: roundV(N, 6), sua_tay: !!o && !o.tu, tu: !!(o && o.tu), kep: false, mat_cot: true, ...(de ? { chan: true } : {}), ...(rong ? { noi_rong: true } : {}), ...(giuaX ? { giua_x: true } : {}), bu,
         ...(c.be ? { be: { goc_deg: round(c.be.do_ * 180 / Math.PI, 1), phan: c.chinh ? 'xa' : 'cot' } } : {}),
         lo: lo.map((b) => ({ ...b, p: phang(b.p) })), reason: c.be ? `bản mã bẻ góc ${round(c.be.do_ * 180 / Math.PI, 1)}°: ${c.chinh ? 'phần bẻ theo mặt bên xà' : 'phần áp thanh cánh'} (một tấm, dựng thành 2 phần)` : de ? `chân cột sơ bộ: sườn ${kd.chinh ? 1 : 3}, hàn vào bản đế` : giuaX ? 'bản mã giữa chữ X, kẹp giữa hai thanh xiên' : o && o.buoc ? (o.tu ? 'thêm khi gỡ chạm' : 'người dùng thêm') : many ? '>2 bu lông' : '>=2 thanh tại nút thanh cánh' });
       // tấm đệm cho bu lông thanh trong nằm ngoài cánh thanh cánh

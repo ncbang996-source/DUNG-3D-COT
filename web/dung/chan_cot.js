@@ -5,13 +5,14 @@ import { isLeg } from './huong_canh.js';
 import { EDGE, kcDau, kcBu, dienTich } from './ban_ma.js';
 
 export const DE = { canh: 450, day: 40, lung: 200, lo: [100, 350], hole: 64, suon: 12 };      // mm; lung: góc lưng thanh cánh cách mép ngoài bản đế
-const CAO_CHAN = 0.5;                              // sơ đồ chỉ vẽ phần thân trên (chân ở cao độ lớn) thì không có bản đế
 const lenTren = (l) => (axis(l)[2] < 0 ? neg(axis(l)) : axis(l));
 
-// Các chân cột: nút đầu dưới của thanh cánh ở cao độ đáy cột
+// Các chân cột: ở mỗi góc cột, đầu dưới của đoạn thanh cánh thấp nhất. Gốc cao độ của sơ đồ tùy phần mềm tính (NC111-32: chân ở 20 m) nên không so với 0;
+// bốn chân lệch nhau vẫn nhận đủ
 export function chanCot(members) {
   const L = members.filter(isLeg), dau = L.map((l) => ({ l, p: l.p1[2] < l.p2[2] ? l.p1 : l.p2 })), tren = new Set(L.map((l) => key(l.p1[2] < l.p2[2] ? l.p2 : l.p1)));
-  return new Map(dau.filter(({ p }) => Math.abs(p[2]) < CAO_CHAN && !tren.has(key(p))).map(({ l, p }) => [key(p), { l, p }]));
+  const goc = new Map(); for (const c of dau) { if (tren.has(key(c.p))) continue; const q = `${Math.sign(c.p[0])}/${Math.sign(c.p[1])}`; if (!goc.has(q) || c.p[2] < goc.get(q).p[2]) goc.set(q, c); }
+  return new Map([...goc.values()].map((c) => [key(c.p), c]));
 }
 // Góc thấp nhất của đầu thanh cánh (cắt vuông góc trục): mặt trên bản đế
 export function matDe({ l, p }, lib) { const s = lib[l.section], b = s.b / 2000; return p[2] + Math.min(...[[-b, -b], [b, -b], [-b, b]].map(([x, y]) => l.e1[2] * x + l.e2[2] * y)); }

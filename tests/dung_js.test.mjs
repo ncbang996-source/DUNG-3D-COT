@@ -96,7 +96,7 @@ test('tự gỡ chạm: gần hết chạm, 4 mặt giống nhau, chạy lại k
   assert.ok(!a.plates.some((p) => /bù lệch mặt trong/.test(p.reason || ''))); assert.ok(a.plates.every((p) => !/bù lệch mặt ngoài/.test(p.reason || '') || p.t_mm <= 4.01));
   assert.deepEqual(dauTrong(a.members, a.bolts), []);      // mọi đầu thanh đều có bu lông hoặc chạy liền
   assert.equal(a.plates.filter((p) => p.giua_x && Math.abs(p.node[2] - 22.73) < 0.02).length, 4);
-  assert.ok(!a.plates.some((p) => p.kind === 'de'));      // sơ đồ bắt đầu từ cao 20 m: không có chân cột
+  assert.equal(a.plates.filter((p) => p.kind === 'de' && p.t_mm === 40).length, 4); assert.equal(a.bolts.filter((b) => b.neo).length, 16);      // chân ở cao 20 m vẫn có bản đế (gốc cao độ sơ đồ tùy phần mềm tính)
   const lop = lopBuLong(a.members, a.sections, a.plates, a.bolts), mat = new Set(a.members.filter((m) => m.rule === 'face' && !m.xa).map((m) => m.id));
   a.bolts.forEach((b, i) => { if (b.kind === 'member' && mat.has(b.id)) assert.ok(lop[i] >= 2, `bu lông thanh ${b.id}`); });
   // mối nối thanh cánh đổi tiết diện: 4 cao độ x 4 góc, đủ 2 mặt, đủ bu lông theo bảng tính, kẹp bản nối + thanh cánh + thép góc trong
@@ -114,7 +114,7 @@ test('tự gỡ chạm: gần hết chạm, 4 mặt giống nhau, chạy lại k
     const P = a.plates.filter((p) => p.kind === 'gusset' && !p.mat_cot && Math.hypot(p.node[0] + 3.5, p.node[1] - 1, p.node[2] - z) < 0.01);
     assert.equal(P.length, 1); assert.deepEqual(P[0].members, [ngang, cheo]);
   }
-  assert.ok(a.bolts.every((x) => x.kep && x.kep[1] - x.kep[0] >= 3.5));
+  assert.ok(a.bolts.every((x) => x.neo || (x.kep && x.kep[1] - x.kep[0] >= 3.5)));
   const ho = [...new Set(a.bolts.filter((b, i) => b.kind === 'member' && lop[i] < 2).map((b) => `${b.id}/${b.dau}`))];      // vách / xà: chỉ còn tầng xà trên cùng chờ sửa tay
   const be = a.plates.filter((p) => p.be && /^(cot|xa)$/.test(p.be.phan)); assert.equal(be.length, 8);                    // 4 nút xà trên cùng: mỗi nút một bản mã bẻ góc = 2 phần cùng chiều dày, cùng đường bẻ
   for (const x of be.filter((p) => p.be.phan === 'xa')) { const c = be.find((p) => p.nut === x.nut && p.be.phan === 'cot'); assert.equal(c.t_mm, x.t_mm); assert.ok(Math.abs(x.be.goc_deg - 21.8) < 0.1);
@@ -189,4 +189,13 @@ test('chân cột sơ bộ khi thanh cánh bắt đầu ở cao độ 0; thanh n
   assert.deepEqual(kiemHet(d.members, d.sections, d.plates).filter((c) => c.p[2] < 1), []); assert.deepEqual(canBuLong(d.members, d.sections, d.plates, d.bolts).filter((c) => c.p[2] < 1), []);
   for (const l of d.members.filter((m) => m.rule === 'leg' && Math.min(m.p1[2], m.p2[2]) < 0.01)) assert.ok(d.bolts.filter((b) => b.id === l.id && b.kind === 'plate_leg' && b.p[2] < 1).length >= l.bolt.count);
   const x = js.members.find((m) => m.rule === 'plan' && thanhLien(js.members, m.id).length === 2); assert.ok(x); const L = thanhLien(js.members, x.id); assert.deepEqual(thanhLien(js.members, L[1].id).map((m) => m.id).sort(), L.map((m) => m.id).sort());
+});
+
+test('chân cột: có bản đế và đủ 3 sườn kể cả khi chân thiếu thanh xiên', () => {
+  const chan = (m) => m.rule === 'face' && Math.min(m.p1[2], m.p2[2]) < 20.01;
+  for (const bo of [(m) => chan(m) && m.variant.startsWith('in'), chan]) {
+    const d = structuredClone(js); d.members = d.members.filter((m) => Math.max(m.p1[2], m.p2[2]) < 23 && !bo(m)); goCham(d);
+    assert.equal(d.plates.filter((p) => p.kind === 'de' && p.t_mm === 40).length, 4); assert.equal(d.plates.filter((p) => p.chan || (p.kind === 'de' && p.t_mm < 40)).length, 12);
+    assert.deepEqual(kiemHet(d.members, d.sections, d.plates).filter((c) => c.p[2] < 20.8), []); assert.deepEqual(canBuLong(d.members, d.sections, d.plates, d.bolts).filter((c) => c.p[2] < 20.8), []);
+  }
 });
