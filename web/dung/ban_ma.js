@@ -190,7 +190,7 @@ export function banMa(members, lib, tay = [], opt = {}) {
     // hai lớp thanh vách quay lưng vào nhau, cách nhau cỡ chiều dày bản mã (đầu xà: thanh ngang dưới, thanh chéo trên): chung MỘT bản mã kẹp giữa
     if (opt.sat) for (let i = 0; i < groups.length; i++) for (let j = groups.length - 1; j > i; j--) {
       const [a, b] = [groups[i], groups[j]];
-      if (haiPhia(a[0], b[0]) && (!legNodes.has(nk) || phiaThan(a[0]) === phiaThan(b[0]) || trenDinh(a[0])) && !tay.some((t) => t.nut === nk && !t.tu && a.some((e) => t.thanh.includes(e.id)) !== b.some((e) => t.thanh.includes(e.id)))) { a.push(...b); groups.splice(j, 1); }
+      if (haiPhia(a[0], b[0]) && (!legNodes.has(nk) || phiaThan(a[0]) === phiaThan(b[0]) || trenDinh(a[0])) && !tay.some((t) => t.nut === nk && ((!t.tu && a.some((e) => t.thanh.includes(e.id)) !== b.some((e) => t.thanh.includes(e.id))) || (t.rieng && [a, b].some((g) => g.some((e) => t.rieng.includes(e.id))))))) { a.push(...b); groups.splice(j, 1); }
     }
     const gan = new Map();                       // mỗi bản mã sửa tay chỉ ứng với MỘT nhóm: nhóm chung nhiều thanh nhất
     for (const t of tay) if (t.nut === nk) {

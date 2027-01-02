@@ -72,6 +72,8 @@ Người dùng là kỹ sư kết cấu, soát mô hình 3D theo bản vẽ ch�
   ngoài + 1 thép góc nối trong + tấm đệm bù chiều dày; thông số ở đoạn trên `m.noi` (`noi_tay` = người dùng sửa), chi tiết `kind: 'noi'`, bu lông `kind: 'noi'`.
   `datNoi` (đầu gỡ chạm) kéo đoạn dưới, `chotNoi` (cuối) tìm vị trí khe thấp nhất không vướng, 4 góc như nhau. `quaNut` / `khoangZ`: tại nút chỉ tính đoạn thật sự đi qua.
   Bu lông mỗi bên khe >= số trong bảng PDF của đoạn trên, tối thiểu 2 con mỗi cánh.
+  1 hàng mà vướng bản mã hai nút thì tự xếp 2 HÀNG SO LE mỗi cánh (người dùng chốt), cánh b >= 150: `m.noi.g2` = hai đường đinh cách lưng (`HANG2`: 150 -> 55/110, 175 -> 60/130, 200 -> 60/150); đổi tay ở ô "Xếp bu lông".
+  Thanh vách đã tựa thẳng lên cánh đỡ mà bị gộp vào bản mã lớp bên kia cánh: `tachLop` tách ra (`t.rieng`), chỉ khi bớt lỗi. Thanh chéo liền còn chạm ở góc lưng: `latLai` (trong `tuaCanh`) lật lưng cả thanh.
   Người dùng chốt: đoạn thanh cánh trên DỜI RA NGOÀI cho phẳng mặt trong như N122 (`phangTrong` trong `huong_canh.js`, làm khi gỡ chạm): `m.g` của thanh cánh không còn là b/2,
   luôn dùng `lungC` / `mepC` / `giuaC` (lưng / mép / tim cánh so với đường tim). Mốc ở CHÂN CỘT (người dùng chốt): đoạn chân giữ đường tim, độ dời CỘNG DỒN lên đỉnh (D111-55 tới 31 mm, NC111-32 tới 32,5 mm).
   Đầu thanh mặt cột ra theo (`raTheo`, `m.ra`). Nút gãy độ xiên: thanh xiên trên và dưới nút có bản mã riêng, bu lông thanh cánh cách đường gãy >= khoảng cách mép.

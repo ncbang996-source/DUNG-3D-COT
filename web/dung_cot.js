@@ -8,7 +8,7 @@ import { muiHo } from './dung/bu_long.js';
 import { banMa, bulongMau, hinhThanh, matCanh2, toaCanh2, diemCanh2, cungMat2, doiCanh2, lapDoi } from './dung/ban_ma.js';
 import { HinhBanMa } from './dung/hinh_ban_ma.js';
 import { JIS } from './dung/tiet_dien.js';
-import { suaNoi, daiNoi, thieuNoi } from './dung/noi_canh.js';
+import { suaNoi, haiHang, daiNoi, thieuNoi } from './dung/noi_canh.js';
 import * as S from './dung/sua.js';
 import { HTML_NHA } from './dung/nha.js';
 
@@ -64,6 +64,7 @@ $('summary').insertAdjacentHTML('afterend', `
   <div id="noiForm" hidden>
     <div id="noiTen"></div>
     <label>Bu lông mỗi cánh, mỗi bên khe <input type="number" id="noiN" min="2" max="10" step="1"> × <select id="noiD"><option value="16">M16</option><option value="20">M20</option><option value="24">M24</option></select></label>
+    <label>Xếp bu lông <select id="noiH"><option value="1">1 hàng</option><option value="2">2 hàng so le</option></select></label>
     <label>Bản nối ngoài dày <select id="noiT">${[6, 8, 10, 12, 14, 16, 18, 20].map((t) => `<option>${t}</option>`).join('')}</select> mm</label>
     <label>Giữa khe cách nút <input type="number" id="noiX" step="10"> mm</label>
     <div class="muted" id="noiGhi"></div>
@@ -302,10 +303,12 @@ function moNoi(id) {
   const m = D.members.find((x) => x.id === id); if (!m || !m.noi) return;
   xoaNhan(); bm = null; noi = id; $('bmForm').hidden = $('bmVe').hidden = $('suaForm').hidden = $('suaTrong').hidden = true; $('suaPham').hidden = $('noiForm').hidden = false;
   const o = m.noi; $('noiTen').innerHTML = `<b>Mối nối thanh cánh ${o.duoi} – ${id}</b>${m.noi_tay ? ' · đã sửa tay' : ''}`;
-  $('noiN').value = o.n; $('noiD').value = o.d; $('noiT').value = o.t; $('noiX').value = o.x; $('noiGhi').textContent = `Bản nối dài ${daiNoi(o)} mm, thép góc trong ${o.goc[0]}. Mỗi bên khe có ${2 * o.n} bu lông.`; ghiDs(); A.requestRender();
+  $('noiN').value = o.n; $('noiD').value = o.d; $('noiT').value = o.t; const g2 = haiHang(D.sections[m.section].b); $('noiH').value = o.g2 ? 2 : 1; $('noiH').disabled = !g2; $('noiH').title = g2 ? `2 hàng: đường đinh cách lưng ${g2.join(' và ')} mm` : 'Cánh hẹp hơn 150 mm không đủ chỗ cho 2 hàng'; $('noiX').value = o.x; $('noiGhi').textContent = `Bản nối dài ${daiNoi(o)} mm, thép góc trong ${o.goc[0]}. Mỗi bên khe có ${2 * o.n} bu lông.`; ghiDs(); A.requestRender();
 }
 for (const [id, k] of [['noiN', 'n'], ['noiD', 'd'], ['noiT', 't'], ['noiX', 'x']]) $(id).addEventListener('change', (e) => { const i = noi, ds = noiDs();
   sua('Sửa mối nối thanh cánh', (nx) => { const v = kiemSo(e.target, 5000); if (k === 'n' && (!Number.isInteger(v) || v < 2)) throw new Error('Mỗi cánh mỗi bên cần ít nhất 2 bu lông.'); suaNoi(nx.members, ds, { [k]: v }); }); moNoi(i); });
+$('noiH').addEventListener('change', (e) => { const i = noi, ds = noiDs(), g2 = e.target.value === '2' ? haiHang(D.sections[D.members.find((x) => x.id === i).section].b) : null;
+  sua('Đổi số hàng bu lông mối nối', (nx) => suaNoi(nx.members, ds, { g2 })); moNoi(i); });
 hooks.onPlate = (k) => { const p = D.plates[k]; if (p.noi) return moNoi(p.noi); noi = null; $('noiForm').hidden = true; moBanMa(k); };
 $('bmDong').addEventListener('click', () => { if (bm) bm.dong = true; $('bmVe').hidden = true; });
 $('bmGon').addEventListener('click', () => datHinh('Bản mã cạnh thẳng', S.gonHinh(hinh2(D.plates[bm.k])).map((q) => q.map((v) => Math.round(v * 10) / 10))));

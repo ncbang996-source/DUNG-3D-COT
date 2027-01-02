@@ -6,7 +6,7 @@ import { docPdf } from '../web/dung/doc_pdf.js';
 import { dung } from '../web/dung/dung.js';
 import * as S from '../web/dung/sua.js';
 import { banMa, cachMep, matCanh2, cungMat2 } from '../web/dung/ban_ma.js';
-import { thieuNoi } from '../web/dung/noi_canh.js';
+import { thieuNoi, capNoi } from '../web/dung/noi_canh.js';
 import { goCham, kiemHet, lopBuLong, canBuLong, datCanh2, dauTrong, thanhLien } from '../web/dung/go_cham.js';
 import { demKhe, muiHo } from '../web/dung/bu_long.js';
 
@@ -198,4 +198,17 @@ test('chân cột: có bản đế và đủ 3 sườn kể cả khi chân thi�
     assert.equal(d.plates.filter((p) => p.kind === 'de' && p.t_mm === 40).length, 4); assert.equal(d.plates.filter((p) => p.chan || (p.kind === 'de' && p.t_mm < 40)).length, 12);
     assert.deepEqual(kiemHet(d.members, d.sections, d.plates).filter((c) => c.p[2] < 20.8), []); assert.deepEqual(canBuLong(d.members, d.sections, d.plates, d.bolts).filter((c) => c.p[2] < 20.8), []);
   }
+});
+
+test('mối nối thanh cánh dài quá: tự xếp 2 hàng bu lông so le, đủ khoảng cách', () => {
+  const d = structuredClone(js); d.members = d.members.filter((m) => Math.max(m.p1[2], m.p2[2]) < 27.9); for (const c of capNoi(d.members)) c.tren.bolt = { size: 'M24', d_mm: 24, count: 12 };
+  goCham(d); const T = d.members.filter((m) => m.noi), trong = (c) => c.p[2] > 23 && c.p[2] < 25.5; assert.equal(T.length, 4);
+  for (const m of T) {
+    assert.deepEqual(m.noi.g2, [55, 110]); const P = d.plates.filter((p) => p.noi === m.id && p.kind === 'noi'), B = d.bolts.filter((b) => b.noi === m.id); assert.equal(B.length, 24);
+    for (const b of B) for (const c of B) if (b !== c && b.bm === c.bm) assert.ok(near2(b.p, c.p) > 0.0719, 'khoảng cách bu lông');      // 3d = 72 mm
+    for (const b of B) { const p = d.plates[b.bm], v = b.p.map((x, i) => x - p.origin[i]), q = [p.a1, p.a2].map((a) => a.reduce((t, x, i) => t + x * v[i], 0)); assert.ok(cachMep(q, p.poly) >= 0.0319, 'cách mép bản nối'); }
+    assert.ok(12 + P.find((p) => p.thep_goc).manh[0][1][0] * 1000 - m.noi.g2[1] >= 32 - 1e-6, 'cách mép thép góc trong');
+  }
+  assert.deepEqual(kiemHet(d.members, d.sections, d.plates).filter(trong), []); assert.deepEqual(canBuLong(d.members, d.sections, d.plates, d.bolts).filter(trong), []);
+  const l = lopBuLong(d.members, d.sections, d.plates, d.bolts); d.bolts.forEach((b, i) => { if (b.noi) assert.equal(l[i], 3); });
 });

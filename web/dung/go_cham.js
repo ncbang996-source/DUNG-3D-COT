@@ -340,12 +340,23 @@ function tuaCanh(nx, thr, cua, R, dat) {
     for (const f of ['p1d', 'p2d', 'length', 'variant', 'frames', 'e1', 'e2', 'cut1', 'cut2']) if (kq.q[f] !== undefined) m[f] = kq.q[f];
     m.tu_go = true; K.set(m.id, khoiThanh(m, lib)); daCo.push({ id: kq.c.x.id, p: kq.T, d, q: q0 }); tim.set(q0, kq.T); if (kia) keoThang(m, k, kia); { const b = { id: m.id, p: kq.T, axis: nm, nut: nm, d_mm: d }, r = soiThep.kepTu(b, [...K.get(m.id).map((k) => ({ id: m.id, k })), ...K.get(kq.c.x.id).map((k) => ({ id: kq.c.x.id, k }))], 8); if (r) daThan.push(...cacThan({ kep: () => r }, [b]).map((x) => ({ ...x, q: q0 }))); } dat.set(`${m.id}/${k}`, dist(cu, dauVe(m, k)) * 1000); return true;
   };
+  // thanh liền còn chạm thép sau khi đặt hai đầu (góc lưng không vát được): lật lưng cả thanh rồi đặt lại, chỉ giữ khi hết chạm
+  const conCham = (C) => C.some((x) => { const Kx = K.get(x.id), do_ = new Set((cua.get(x.id) || []).map((o) => o.id)); return members.some((o) => !C.includes(o) && !cua4(x, o) && Kx.some((a) => (do_.has(o.id) && matVach(x) && Math.abs(dot(o.e2, matVach(x))) > 5e-3 ? K.get(o.id).slice(0, 1) : K.get(o.id)).some((b) => lunNhom([a], [b], isLeg(o) ? EP_CANH : EPS)))); });
+  const cua4 = (x, o) => [0, 1, 2].some((i) => Math.min(x.p1[i], x.p2[i]) > Math.max(o.p1[i], o.p2[i]) + 0.3 || Math.max(x.p1[i], x.p2[i]) < Math.min(o.p1[i], o.p2[i]) - 0.3);      // ở xa
+  const latLai = (e, f, C) => {
+    const F = ['p1d', 'p2d', 'length', 'variant', 'frames', 'e1', 'e2', 'cut1', 'cut2', 'tu_go'], Q = [ma(e), ma(f)], cu = C.map((x) => [x, F.map((k) => x[k])]), tr = [daCo, daThan, Q.map((q) => tim.get(q)), Q.map((q) => dat.get(q))];
+    daCo = daCo.filter((b) => !Q.includes(b.q)); daThan = daThan.filter((b) => !Q.includes(b.q)); for (const q of Q) { tim.delete(q); dat.delete(q); }
+    for (const x of C) { for (const i of [0, 1]) datDau(x, i, dau0.get(`${x.id}/${i}`)); x.variant = x.variant.slice(0, -1) + (x.variant.endsWith('+') ? '-' : '+'); for (const i of [1, 2]) if (x[`cut${i}`]?.tu) delete x[`cut${i}`]; chinhKhung(x); K.set(x.id, khoiThanh(x, lib)); }
+    const ok = [e, f, e, f, e, f].map(dat1); if (ok[4] && ok[5] && !conCham(C)) return true;
+    for (const [x, v] of cu) { F.forEach((k, i) => { if (v[i] === undefined) delete x[k]; else x[k] = v[i]; }); K.set(x.id, khoiThanh(x, lib)); }
+    [daCo, daThan] = tr; Q.forEach((q, i) => { if (tr[2][i]) tim.set(q, tr[2][i]); else tim.delete(q); if (tr[3][i] !== undefined) dat.set(q, tr[3][i]); else dat.delete(q); }); return false;
+  };
   const xong = new Set(), ma = (e) => `${e.m.id}/${e.k}`;
   for (const e of lui) {
     if (xong.has(ma(e))) continue; xong.add(ma(e));
     const kia = dauKia(e.m, e.k), f = kia && lui.find((x) => x.m === kia.m && x.k === kia.k && !xong.has(ma(x)));
     if (dat1(e)) n++;
-    if (f) { xong.add(ma(f)); if (dat1(f)) n++; for (const x of [e, f, e, f]) if (tim.has(ma(x))) dat1(x); }      // tìm lại từng đầu theo đường thẳng mới tới khi hai đầu đều vừa
+    if (f) { xong.add(ma(f)); if (dat1(f)) n++; for (const x of [e, f, e, f]) if (tim.has(ma(x))) dat1(x); if (kia.C.length > 1 && !e.nutX && !f.nutX && conCham(kia.C)) latLai(e, f, kia.C); }      // tìm lại từng đầu theo đường thẳng mới tới khi hai đầu đều vừa
   }
   for (let v = 0; v < 2; v++) for (const e of lui) if (tim.has(ma(e)) && canDau(e.m.id, K.get(e.m.id))) {      // đặt trước khi có bu lông của thanh khác: tìm lại
     dat1(e); const kia = dauKia(e.m, e.k); if (kia) for (const x of [lui.find((x) => x.m === kia.m && x.k === kia.k), e]) if (x && tim.has(ma(x))) dat1(x);
@@ -371,6 +382,19 @@ function vatSot(nx, R) {
   return n;
 }
 // Vẫn còn chạm / cấn đầu bu lông: dời đầu thanh cùng bu lông dọc trục 5..20 mm (các thanh cùng nhóm đối xứng dời như nhau), chỉ nhận khi bớt lỗi
+// Thanh vách đã tựa thẳng lên cánh đỡ lại bị gộp vào bản mã của lớp thanh bên kia cánh đó (lún vào cánh đỡ): tách ra, chỉ giữ khi bớt lỗi
+function tachLop(nx, lay, tinh, dat) {
+  const { members, sections: lib } = nx, by = new Map(members.map((m) => [m.id, m])); let n = 0;
+  const so = () => { const R = lay(); return [kiemHet(members, lib, R.plates).length, canBuLong(members, lib, R.plates, R.bolts).length, lopBuLong(members, lib, R.plates, R.bolts).filter((v, i) => v < 2 && R.bolts[i].kind !== 'cross').length]; };
+  for (const x of kiemHet(members, lib, lay().plates)) for (const id of x.b === undefined ? [] : [x.a, x.b]) {
+    const m = by.get(id); if (!vach(m)) continue; const k = dist(dauVe(m, 0), x.p) < dist(dauVe(m, 1), x.p) ? 0 : 1, q = key(k ? m.p2 : m.p1); if (!dat.has(`${id}/${k}`)) continue;
+    const p = lay().plates.find((o) => o.nut === q && o.tu && !o.mat_cot && o.members.length > 1 && o.members.includes(id) && Math.abs(dot(o.n, m.e2)) > 0.99); if (!p) continue;
+    const tay = nx.bm_tay, t = tay.find((o) => o.tu && !o.canh2 && !o.be2 && o.nut === q && Math.abs(dot(o.n, p.n)) > 0.99 && o.thanh.some((i) => p.members.includes(i))); if (!t) continue;
+    const a = so(), thanh = p.members.filter((i) => i !== id); nx.bm_tay = tay.map((o) => (o === t ? { ...t, thanh, rieng: [...(t.rieng || []), id] } : o)); tinh();
+    const b = so(); if (b.every((v, i) => v <= a[i]) && b[0] < a[0]) { n++; break; } nx.bm_tay = tay; tinh();
+  }
+  return n;
+}
 function doiSot(nx, lay, tinh) {
   const thr = noiThang(nx.members);
   const { members, sections: lib } = nx, by = new Map(members.map((m) => [m.id, m])); let n = 0;
@@ -796,6 +820,7 @@ export function goCham(nx) {
       for (const p of R.plates.filter((q) => q.noi_rong && X.some((x) => Math.abs(x.node[2] - q.node[2]) < 5e-3))) { const i = tay.findIndex((t) => !t.canh2 && !t.be2 && t.nut === p.nut && Math.abs(dot(t.n, p.n)) > 0.99 && t.thanh.some((j) => p.members.includes(j)));
         if (i < 0) tay.push({ nut: p.nut, n: p.n, thanh: p.members, tu: true, gon: true }); else tay[i] = { ...tay[i], gon: true }; }
       nx.bm_tay = tay; tinh(); tk.gon = X.length; } }
+  tk.tach = tachLop(nx, () => R, () => tinh(), dat);
   tk.vatSot = vatSot(nx, R); if (tk.vatSot) tinh();
   tk.doiSot = doiSot(nx, () => R, () => tinh()); if (tk.doiSot) { const v = vatSot(nx, R); if (v) { tk.vatSot += v; tinh(); } }
   tk.mui = muiXa(nx, R); if (tk.mui) tinh();

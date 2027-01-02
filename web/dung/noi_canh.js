@@ -1,5 +1,6 @@
 // Mối nối thanh cánh khi đổi tiết diện, kiểu N122 (người dùng chốt): đoạn dưới kéo qua nút, hai đoạn cách nhau 10 mm phía trên bản mã,
 // 2 bản nối ngoài ở hai mặt + 1 thép góc nối trong (vát góc lưng), tấm đệm bù chỗ lệch chiều dày. Thông số nằm ở đoạn TRÊN: m.noi
+// Một hàng bu lông mỗi cánh; không đủ chỗ giữa hai nút thì 2 hàng so le (người dùng chốt): g2 = khoảng cách hai đường đinh tới lưng thanh cánh.
 //   { duoi: id đoạn dưới, x: mm từ nút tới giữa khe, n: bu lông mỗi cánh mỗi bên, d, t: bản nối ngoài, goc: [tên, b, t] }; m.noi_tay: phần người dùng sửa.
 import { add, sub, mul, neg, dot, cross, dist, unit, key, axis, round, roundV } from './vec.js';
 import { isLeg, lungC, giuaC } from './huong_canh.js';
@@ -25,18 +26,25 @@ export const quaNut = (L, nut) => L.filter((l) => !(l.noi && l.noi.nut === nut))
 // Khoảng cao độ thật của đoạn thanh cánh (kể cả phần kéo qua nút)
 export const khoangZ = (l) => { const a = (l.p1d || l.p1)[2], b = (l.p2d || l.p2)[2]; return [Math.min(a, b), Math.max(a, b)]; };
 
-const nuaDai = (o) => KHE / 2 + 2 * kcDau('X', o.d) + (o.n - 0.5) * kcBu(o.d);      // hai cánh so le nửa bước
+const HANG2 = { 150: [55, 110], 175: [60, 130], 200: [60, 150] };      // đường đinh 2 hàng theo bề rộng cánh (JIS), mm
+export const haiHang = (b) => HANG2[b] || null;
+// 2 hàng: bước dọc giữa hai con kế nhau (khác hàng), để mọi cặp bu lông cách nhau >= kcBu
+const buoc2 = (o) => Math.ceil(Math.max(kcBu(o.d) / 2, Math.sqrt(Math.max(0, kcBu(o.d) ** 2 - (o.g2[1] - o.g2[0]) ** 2))) / 5) * 5;
+const nuaDai = (o) => KHE / 2 + 2 * kcDau('X', o.d) + (o.g2 ? (o.n - 1) * buoc2(o) : (o.n - 0.5) * kcBu(o.d));      // 1 hàng: hai cánh so le nửa bước
 export const daiNoi = (o) => Math.ceil(2 * nuaDai(o) / 10) * 10;
 
+// Bản nối dày hơn thanh cánh trên một cỡ (như N122: t9 / t8 -> d10, t7 -> d8); tổng diện tích trừ lỗ không nhỏ hơn thanh cánh trên (trừ 1 lỗ mỗi cánh).
+// 2 hàng so le: mỗi cánh trừ 2 lỗ, bù s2/4g
+function dayNoi({ goc, d, g2, ...q }, a) {
+  const lo = g2 ? Math.max(d + 2, 2 * (d + 2) - buoc2({ d, g2 }) ** 2 / (4 * (g2[1] - g2[0]))) : d + 2, can = a.A_pdf_cm2 ? a.A_pdf_cm2 * 100 - 2 * (d + 2) * a.t : (2 * a.b - a.t - 2 * (d + 2)) * a.t;
+  return DAY.find((t) => t > a.t && 2 * (a.b - lo) * t + (2 * goc[1] - goc[2] - 2 * lo) * goc[2] >= can) ?? 20;
+}
 function chon(c, lib, n0, d) {
   const a = lib[c.tren.section];
   const bo = Object.entries(JIS).filter(([, v]) => v[0] <= a.b - a.t).sort((x, y) => y[1][0] - x[1][0] || Math.abs(x[1][1] - a.t) - Math.abs(y[1][1] - a.t))[0];
   if (!bo) return null;
   const goc = [bo[0], bo[1][0], bo[1][1]], o = { duoi: c.duoi.id, nut: c.nut, n: Math.max(2, Math.ceil(n0 / 2)), d, goc };
-  // bản nối dày hơn thanh cánh trên một cỡ (như N122: t9 / t8 -> d10, t7 -> d8); tổng diện tích trừ lỗ không nhỏ hơn thanh cánh trên
-  const A = (b, t, k) => (b - k * (d + 2)) * t, can = a.A_pdf_cm2 ? a.A_pdf_cm2 * 100 - 2 * (d + 2) * a.t : A(2 * a.b - a.t, a.t, 2);
-  o.t = DAY.find((t) => t > a.t && 2 * A(a.b, t, 1) + A(2 * goc[1] - goc[2], goc[2], 2) >= can) ?? 20;
-  return { ...o, ...(c.tren.noi_tay || {}) };
+  o.t = dayNoi(o, a); return { ...o, ...(c.tren.noi_tay || {}) };
 }
 // cắt hai đoạn thanh cánh theo vị trí khe x
 export function datKhe(c, x) {
@@ -61,8 +69,8 @@ export function dungNoi(tren, by, lib) {
       const y = ben < 0 ? [-L / 2, -KHE / 2] : [KHE / 2, L / 2], g = ngoai - gs, h = trong - (-gs + s.t);
       if (g > 0.4) them('filler', 'tấm đệm bù lệch mặt ngoài, mối nối thanh cánh', tai(-gs), w, N, g, hcn(x0, x1, ...y));
       if (h > 0.4) them('filler', 'tấm đệm bù lệch mặt trong, mối nối thanh cánh', tai(trong), w, N, h, hcn(trong + 12, trong + bg, ...y));
-      for (let i = 0; i < o.n; i++) { const z = ben * (KHE / 2 + e0 + i * pt + (j ? pt / 2 : 0));
-        bolts.push({ id: (ben < 0 ? duoi : tren).id, p: add(add(tai(-ngoai), mul(u, z / 1000)), mul(w, timC / 1000)), axis: N, d_mm: o.d, t_mm: o.t + s.t + tg, kind: 'noi', noi: tren.id, bm, stt: i }); }
+      for (let i = 0; i < o.n; i++) { const z = ben * (KHE / 2 + e0 + (o.g2 ? i * buoc2(o) : i * pt + (j ? pt / 2 : 0))), x = o.g2 ? o.g2[(i + j) % 2] - gb : timC;      // 2 hàng: hai cánh đổi hàng cho nhau để đầu bu lông gần góc không cấn
+        bolts.push({ id: (ben < 0 ? duoi : tren).id, p: add(add(tai(-ngoai), mul(u, z / 1000)), mul(w, x / 1000)), axis: N, d_mm: o.d, t_mm: o.t + s.t + tg, kind: 'noi', noi: tren.id, bm, stt: i }); }
     }
   });
   const c = 12, w = tren.e1, z = add(add(P, mul(add(tren.e1, tren.e2), trong / 1000)), mul(u, -L / 2000)), a2 = unit(cross(u, w)), sg = dot(a2, tren.e2) > 0 ? 1 : -1;
@@ -95,15 +103,20 @@ export function datNoi(members, lib, plates) {
 export function chotNoi(members, lib, plates, bolts) {
   const by = new Map(members.map((m) => [m.id, m])), kq = [];
   for (const G of nhomNoi(members)) {
-    if (!G[0].tren.noi) continue; const o = G[0].tren.noi, h = daiNoi(o) / 2, dai = Math.min(...G.map((c) => dist(c.tren.p1, c.tren.p2))) * 1000, tay = o.x_tay;
+    if (!G[0].tren.noi) continue; const o = G[0].tren.noi, dai = Math.min(...G.map((c) => dist(c.tren.p1, c.tren.p2))) * 1000, tay = o.x_tay;
+    let kieu = {};
     const Q = G.map((c) => { const gan = (p) => dist(p, c.node) < 1.6, M = members.filter((m) => { const a = m.p1d || m.p1, v = sub(m.p2d || m.p2, a), t = Math.max(0, Math.min(1, dot(sub(c.node, a), v) / dot(v, v))); return gan(add(a, mul(v, t))); });
       const P = plates.filter((p) => gan(p.origin) && !p.noi); return { c, M, P, B: bolts.filter((b) => gan(b.p) && !b.noi), K: [...M.filter((m) => !isLeg(m)).map((m) => khoiThanh(m, lib)), ...P.map(khoiBanMa)] }; });
-    const xau = (x, het) => { let s = 0; for (const { c, M, P, B, K } of Q) { datKhe(c, x); c.tren.noi = { ...c.tren.noi, x, cho: false }; const R = dungNoi(c.tren, by, lib);
+    const xau = (x, het) => { let s = 0; for (const { c, M, P, B, K } of Q) { datKhe(c, x); c.tren.noi = { ...c.tren.noi, ...kieu, x, cho: false }; const R = dungNoi(c.tren, by, lib);
       for (const p of R.plates) { const k = khoiBanMa(p); for (const q of K) if (lunNhom(k, q, 5e-4)) { s++; if (het) return s; } }
       const nb = B.length, T = [...B, ...R.bolts.map((b) => ({ ...b, nut: b.axis }))]; s += canBuLong(M, lib, [...P, ...R.plates], T).filter((v) => v.i >= nb || v.i2 >= nb || v.bm >= P.length).length; if (s && het) return s; } return s; };
-    let x = null, tot = null; if (tay) { x = tay; tot = xau(x); }
-    else { const X = []; for (let v = Math.ceil((h + 20) / 10) * 10; v + h <= dai; v += 10) X.push(v);
-      x = X.find((v) => !xau(v, true)) ?? null; if (x !== null) tot = 0; else for (const v of X.length ? X : [o.x]) { const s = xau(v); if (tot === null || s < tot) { tot = s; x = v; } } }
+    const b = lib[G[0].tren.section], tim = () => { const h = daiNoi({ ...o, ...kieu }) / 2; if (tay) return [tay, xau(tay)];
+      const X = []; for (let v = Math.ceil((h + 20) / 10) * 10; v + h <= dai; v += 10) X.push(v);
+      const v0 = X.find((v) => !xau(v, true)); if (v0 !== undefined) return [v0, 0];
+      let x = null, tot = null; for (const v of X.length ? X : [o.x]) { const s = xau(v); if (tot === null || s < tot) { tot = s; x = v; } } return [x, tot]; };
+    let [x, tot] = tim(); const noiTay = G[0].tren.noi_tay || {};
+    if (tot && !o.g2 && !('g2' in noiTay) && haiHang(b.b)) {      // 1 hàng dài quá, vướng bản mã hai nút: thử 2 hàng so le
+      const g2 = haiHang(b.b); kieu = { g2, t: noiTay.t ?? dayNoi({ ...o, g2 }, b) }; const [x2, t2] = tim(); if (t2 < tot) { x = x2; tot = t2; } else kieu = { g2: undefined, t: o.t }; }
     xau(x); kq.push({ z: G[0].node[2], x, loi: tot, ids: G.map((c) => c.tren.id) });
   }
   return kq;
